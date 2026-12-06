@@ -1,18 +1,6 @@
 --[[
-    CactusLib v3.0.0 - "Glass" Edition (Comprehensive)
+    CactusLib v3.0.1 - "Glass" Edition (Comprehensive & Fixed)
     A massive, feature-rich, modern Roblox UI library.
-    
-    Features:
-      - Lucide icon integration (auto-fetching from GitHub)
-      - Glassmorphism dashboard layout
-      - Searchable dropdowns with live filtering
-      - Tab search / filtering
-      - Config system (Save / Load / Delete profiles)
-      - Keybind system with hold support
-      - Colorpicker with HEX input
-      - Smooth stagger animations
-      - Tooltips, notifications, sections, dividers
-      - Theme engine (Default, Midnight, Rose)
 ]]
 
 local Players           = game:GetService("Players")
@@ -40,7 +28,6 @@ local function LoadIcons()
         return true
     end
 
-    -- Fallback to frappedevs archive
     local fallbackSuccess, fallbackResponse = pcall(function()
         return HttpService:JSONDecode(game:HttpGetAsync(
             "https://raw.githubusercontent.com/frappedevs/lucideblox/master/src/modules/util/icons.json"
@@ -76,16 +63,13 @@ end
 LoadIcons()
 
 local function GetIcon(name)
-    if Icons[name] then
-        return Icons[name]
-    end
-    -- Fuzzy match
+    if Icons[name] then return Icons[name] end
     for key, id in pairs(Icons) do
         if string.find(string.lower(key), string.lower(name), 1, true) then
             return id
         end
     end
-    return "rbxassetid://7733960981" -- Default home icon
+    return "rbxassetid://7733960981"
 end
 
 -- ==========================================================
@@ -95,6 +79,7 @@ local Themes = {
     Default = {
         Main = Color3.fromRGB(20, 20, 25),
         Surface = Color3.fromRGB(30, 30, 35),
+        SurfaceAlt = Color3.fromRGB(40, 40, 45), -- FIXED: Added missing SurfaceAlt
         SurfaceHover = Color3.fromRGB(40, 40, 45),
         Sidebar = Color3.fromRGB(15, 15, 20),
         Border = Color3.fromRGB(55, 55, 65),
@@ -108,6 +93,7 @@ local Themes = {
     Midnight = {
         Main = Color3.fromRGB(14, 16, 26),
         Surface = Color3.fromRGB(22, 25, 38),
+        SurfaceAlt = Color3.fromRGB(32, 36, 52),
         SurfaceHover = Color3.fromRGB(32, 36, 52),
         Sidebar = Color3.fromRGB(10, 11, 18),
         Border = Color3.fromRGB(44, 50, 72),
@@ -121,6 +107,7 @@ local Themes = {
     Rose = {
         Main = Color3.fromRGB(26, 18, 22),
         Surface = Color3.fromRGB(36, 25, 31),
+        SurfaceAlt = Color3.fromRGB(50, 35, 43),
         SurfaceHover = Color3.fromRGB(50, 35, 43),
         Sidebar = Color3.fromRGB(18, 12, 15),
         Border = Color3.fromRGB(66, 44, 56),
@@ -142,7 +129,7 @@ local TweenInfoBounce = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDi
 local TweenInfoSlow   = TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
 -- ==========================================================
--- GUI PARENT
+-- GUI PARENT & UTILITIES
 -- ==========================================================
 local function GetGuiParent()
     local success, result = pcall(function()
@@ -158,9 +145,6 @@ local function GetGuiParent()
     return game:GetService("CoreGui")
 end
 
--- ==========================================================
--- UTILITIES
--- ==========================================================
 local function Create(className, properties, children)
     local inst = Instance.new(className)
     for k, v in pairs(properties or {}) do inst[k] = v end
@@ -197,12 +181,6 @@ local function Tween(inst, info, props)
     return t
 end
 
-local function Cleanup(list)
-    for _, inst in ipairs(list or {}) do
-        pcall(function() inst:Destroy() end)
-    end
-end
-
 local function Stagger(children, fn, delay)
     for i, child in ipairs(children) do
         task.delay((i - 1) * (delay or 0.03), function()
@@ -219,7 +197,23 @@ local function Snap(value, inc)
 end
 
 -- ==========================================================
--- DRAGGING
+-- ROOT GUI (FIXED: Created at top-level to prevent nil errors)
+-- ==========================================================
+local RootGui = Create("ScreenGui", {
+    Name = "CactusUI",
+    ResetOnSpawn = false,
+    Parent = GetGuiParent(),
+})
+
+-- Remove duplicates
+for _, child in ipairs(RootGui.Parent:GetChildren()) do
+    if child.Name == "CactusUI" and child ~= RootGui then
+        child:Destroy()
+    end
+end
+
+-- ==========================================================
+-- DRAGGING & TOOLTIPS
 -- ==========================================================
 local function MakeDraggable(frame, dragArea)
     local dragging, dragInput, dragStart, startPos
@@ -254,9 +248,6 @@ local function MakeDraggable(frame, dragArea)
     end)
 end
 
--- ==========================================================
--- TOOLTIP SYSTEM
--- ==========================================================
 local function AddTooltip(inst, text)
     if not text or text == "" then return end
     local tip = Create("TextLabel", {
@@ -272,7 +263,7 @@ local function AddTooltip(inst, text)
         AutomaticSize = Enum.AutomaticSize.Y,
         Visible = false,
         ZIndex = 200,
-        Parent = ScreenGui,
+        Parent = RootGui, -- FIXED: Uses RootGui
     })
     AddCorner(tip, 6)
     AddStroke(tip, Theme.Border)
@@ -298,7 +289,6 @@ local Cactus = {
     Tabs = {},
     ActiveTab = nil,
     Flags = {},
-    Connections = {},
     ConfigFolder = "CactusLib",
     SaveEnabled = false,
 }
@@ -312,7 +302,7 @@ local NotificationHolder = Create("Frame", {
     Position = UDim2.new(1, -20, 1, -20),
     Size = UDim2.new(0, 320, 1, -20),
     AnchorPoint = Vector2.new(1, 1),
-    Parent = ScreenGui,
+    Parent = RootGui, -- FIXED: Uses RootGui
 })
 Create("UIListLayout", {
     Padding = UDim.new(0, 10),
@@ -426,26 +416,6 @@ function Cactus:CreateWindow(config)
         if not isfolder(config.Folder) then pcall(makefolder, config.Folder) end
     end
 
-    local ScreenGui = Create("ScreenGui", {
-        Name = "CactusUI",
-        ResetOnSpawn = false,
-        Parent = GetGuiParent(),
-    })
-
-    -- Remove duplicates
-    for _, child in ipairs(ScreenGui.Parent:GetChildren()) do
-        if child.Name == "CactusUI" and child ~= ScreenGui then
-            child:Destroy()
-        end
-    end
-
-    -- Blur effect
-    local Blur = Instance.new("BlurEffect")
-    Blur.Size = 0
-    Blur.Parent = Lighting
-    Tween(Blur, TweenInfoSlow, { Size = 10 })
-
-    -- Main frame
     local Main = Create("Frame", {
         Name = "Main",
         Size = UDim2.new(0, 700, 0, 450),
@@ -454,12 +424,11 @@ function Cactus:CreateWindow(config)
         BackgroundTransparency = Theme.GlassTransparency,
         BorderSizePixel = 0,
         Visible = false,
-        Parent = ScreenGui,
+        Parent = RootGui,
     })
     AddCorner(Main, 12)
     AddStroke(Main, Theme.Border, 1, 0.6)
 
-    -- Top bar
     local TopBar = Create("Frame", {
         Name = "TopBar",
         Size = UDim2.new(1, 0, 0, 50),
@@ -500,7 +469,6 @@ function Cactus:CreateWindow(config)
         Parent = TopBar,
     })
 
-    -- Window controls
     local Controls = Create("Frame", {
         BackgroundTransparency = 1,
         Size = UDim2.new(0, 90, 0, 20),
@@ -536,13 +504,10 @@ function Cactus:CreateWindow(config)
 
     CloseBtn.MouseButton1Click:Connect(function()
         Tween(Main, TweenInfoFast, { Size = UDim2.new(0, 700, 0, 0), BackgroundTransparency = 1 })
-        Tween(Blur, TweenInfoFast, { Size = 0 })
         task.wait(0.2)
-        ScreenGui:Destroy()
-        if Blur then Blur:Destroy() end
+        RootGui:Destroy()
     end)
 
-    -- Sidebar
     local Sidebar = Create("Frame", {
         Name = "Sidebar",
         Size = UDim2.new(0, 180, 1, -70),
@@ -555,7 +520,6 @@ function Cactus:CreateWindow(config)
     AddCorner(Sidebar, 10)
     AddStroke(Sidebar, Theme.Border, 1, 0.8)
 
-    -- Tab search
     local SearchBar = Create("Frame", {
         Size = UDim2.new(1, -20, 0, 28),
         Position = UDim2.new(0, 10, 0, 10),
@@ -604,7 +568,6 @@ function Cactus:CreateWindow(config)
         Parent = TabScrolling,
     })
 
-    -- Content area
     local ContentArea = Create("Frame", {
         Name = "ContentArea",
         Size = UDim2.new(1, -210, 1, -70),
@@ -615,13 +578,12 @@ function Cactus:CreateWindow(config)
 
     self.Window = Main
 
-    -- Intro sequence
     local function PlayIntro()
         local backdrop = Create("Frame", {
             BackgroundColor3 = Color3.new(0, 0, 0),
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 1, 0),
-            Parent = ScreenGui,
+            Parent = RootGui,
             ZIndex = 50,
         })
 
@@ -634,7 +596,7 @@ function Cactus:CreateWindow(config)
             Position = UDim2.new(0.5, 0, 0.5, 0),
             Size = UDim2.new(0, 0, 0, 0),
             Rotation = -45,
-            Parent = ScreenGui,
+            Parent = RootGui,
             ZIndex = 51,
         })
 
@@ -648,16 +610,12 @@ function Cactus:CreateWindow(config)
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.new(0.5, 0, 0.5, 44),
             Size = UDim2.new(0, 400, 0, 40),
-            Parent = ScreenGui,
+            Parent = RootGui,
             ZIndex = 51,
         })
 
         Tween(backdrop, TweenInfoNormal, { BackgroundTransparency = 0.4 })
-        Tween(logo, TweenInfoBounce, {
-            ImageTransparency = 0,
-            Size = UDim2.new(0, 68, 0, 68),
-            Rotation = 0,
-        })
+        Tween(logo, TweenInfoBounce, { ImageTransparency = 0, Size = UDim2.new(0, 68, 0, 68), Rotation = 0 })
         task.wait(0.55)
         Tween(text, TweenInfoNormal, { TextTransparency = 0, Position = UDim2.new(0.5, 0, 0.5, 56) })
         task.wait(0.9)
@@ -677,9 +635,6 @@ function Cactus:CreateWindow(config)
         Main.Visible = true
     end
 
-    -- ==========================================================
-    -- TAB SEARCH LOGIC
-    -- ==========================================================
     SearchInput:GetPropertyChangedSignal("Text"):Connect(function()
         local query = string.lower(SearchInput.Text)
         for _, tabData in ipairs(self.Tabs) do
@@ -688,9 +643,6 @@ function Cactus:CreateWindow(config)
         end
     end)
 
-    -- ==========================================================
-    -- TAB CREATION
-    -- ==========================================================
     local tabCount = 0
 
     function Cactus:AddTab(tabConfig)
@@ -801,16 +753,12 @@ function Cactus:CreateWindow(config)
             end
         end)
 
-        -- Auto-select first tab
         if #self.Tabs == 1 then
             task.defer(function()
                 TabBtn.MouseButton1Click:Fire()
             end)
         end
 
-        -- ==========================================================
-        -- TAB API
-        -- ==========================================================
         local TabAPI = {}
 
         local function CreateCard(height)
@@ -832,7 +780,6 @@ function Cactus:CreateWindow(config)
             return Card
         end
 
-        -- ---------- SECTION ----------
         function TabAPI:AddSection(sectionConfig)
             sectionConfig = sectionConfig or {}
             local Section = Create("Frame", {
@@ -860,7 +807,6 @@ function Cactus:CreateWindow(config)
             })
         end
 
-        -- ---------- DIVIDER ----------
         function TabAPI:AddDivider()
             Create("Frame", {
                 BackgroundColor3 = Theme.Border,
@@ -870,7 +816,6 @@ function Cactus:CreateWindow(config)
             })
         end
 
-        -- ---------- LABEL ----------
         function TabAPI:AddLabel(labelConfig)
             labelConfig = labelConfig or {}
             local lbl = Create("TextLabel", {
@@ -889,7 +834,6 @@ function Cactus:CreateWindow(config)
             }
         end
 
-        -- ---------- PARAGRAPH ----------
         function TabAPI:AddParagraph(parConfig)
             parConfig = parConfig or {}
             local Card = CreateCard(44)
@@ -928,7 +872,6 @@ function Cactus:CreateWindow(config)
             }
         end
 
-        -- ---------- BUTTON ----------
         function TabAPI:AddButton(btnConfig)
             btnConfig = btnConfig or {}
             local Card = CreateCard(60)
@@ -983,7 +926,6 @@ function Cactus:CreateWindow(config)
             }
         end
 
-        -- ---------- TOGGLE ----------
         function TabAPI:AddToggle(togConfig)
             togConfig = togConfig or {}
             local state = togConfig.Default or false
@@ -1051,9 +993,9 @@ function Cactus:CreateWindow(config)
             return api
         end
 
-        -- ---------- SLIDER ----------
         function TabAPI:AddSlider(sliConfig)
             sliConfig = sliConfig or {}
+            sliConfig.Increment = sliConfig.Increment or 1 -- FIXED: Default Increment
             local val = sliConfig.Default or sliConfig.Min or 0
             local Card = CreateCard(70)
             Create("TextLabel", {
@@ -1093,6 +1035,7 @@ function Cactus:CreateWindow(config)
             AddCorner(BarFill, 5)
 
             local Dragging = false
+            local dragConnection = nil -- FIXED: Memory leak prevention
             local function Update(input)
                 local percent = math.clamp((input.Position.X - BarBg.AbsolutePosition.X) / BarBg.AbsoluteSize.X, 0, 1)
                 val = math.floor((sliConfig.Min + (sliConfig.Max - sliConfig.Min) * percent) / sliConfig.Increment + 0.5) * sliConfig.Increment
@@ -1105,13 +1048,16 @@ function Cactus:CreateWindow(config)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 then
                     Dragging = true
                     Update(input)
+                    dragConnection = UserInputService.InputChanged:Connect(function(input)
+                        if input.UserInputType == Enum.UserInputType.MouseMovement then Update(input) end
+                    end)
                 end
             end)
             UserInputService.InputEnded:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then Dragging = false end
-            end)
-            UserInputService.InputChanged:Connect(function(input)
-                if Dragging and input.UserInputType == Enum.UserInputType.MouseMovement then Update(input) end
+                if input.UserInputType == Enum.UserInputType.MouseButton1 and Dragging then
+                    Dragging = false
+                    if dragConnection then dragConnection:Disconnect() end
+                end
             end)
 
             return {
@@ -1125,7 +1071,6 @@ function Cactus:CreateWindow(config)
             }
         end
 
-        -- ---------- TEXTBOX ----------
         function TabAPI:AddTextbox(txtConfig)
             txtConfig = txtConfig or {}
             local Card = CreateCard(60)
@@ -1167,7 +1112,6 @@ function Cactus:CreateWindow(config)
             }
         end
 
-        -- ---------- KEYBIND ----------
         function TabAPI:AddKeybind(kbConfig)
             kbConfig = kbConfig or {}
             local key = kbConfig.Default or Enum.KeyCode.Unknown
@@ -1250,7 +1194,6 @@ function Cactus:CreateWindow(config)
             }
         end
 
-        -- ---------- DROPDOWN (with search) ----------
         function TabAPI:AddDropdown(ddConfig)
             ddConfig = ddConfig or {}
             ddConfig.Options = ddConfig.Options or {}
@@ -1286,14 +1229,14 @@ function Cactus:CreateWindow(config)
             AddCorner(SelectBtn, 6)
             AddStroke(SelectBtn, Theme.Border)
 
+            -- FIXED: Parent List to RootGui to prevent ScrollingFrame clipping
             local List = Create("Frame", {
                 Size = UDim2.new(0, 160, 0, 0),
-                Position = UDim2.new(1, -160, 1, 5),
                 BackgroundColor3 = Theme.Surface,
                 ClipsDescendants = true,
                 Visible = false,
-                ZIndex = 10,
-                Parent = Card,
+                ZIndex = 100,
+                Parent = RootGui,
             })
             AddCorner(List, 6)
             AddStroke(List, Theme.Border)
@@ -1393,9 +1336,15 @@ function Cactus:CreateWindow(config)
 
             Rebuild()
 
+            local function UpdatePosition()
+                List.Position = UDim2.new(0, Card.AbsolutePosition.X + Card.AbsoluteSize.X - 160, 0, Card.AbsolutePosition.Y + Card.AbsoluteSize.Y + 5)
+            end
+            Main:GetPropertyChangedSignal("AbsolutePosition"):Connect(UpdatePosition)
+
             SelectBtn.MouseButton1Click:Connect(function()
                 Open = not Open
                 if Open then
+                    UpdatePosition()
                     List.Visible = true
                     local h = math.min(#filtered * 26, 150) + (searchBox and 32 or 4)
                     Tween(List, TweenInfoFast, { Size = UDim2.new(0, 160, 0, h) })
@@ -1410,7 +1359,7 @@ function Cactus:CreateWindow(config)
                 Set = function(_, v)
                     currentVal = v
                     SelectBtn.Text = v
-                    if ddConfig.Callback then task.spawn(function() ddConfig.Callback(v) end end)
+                    if ddConfig.Callback then task.spawn(function() ddConfig.Callback(v) end) end
                 end,
                 Get = function() return currentVal end,
                 Refresh = function(_, newOptions)
@@ -1421,7 +1370,6 @@ function Cactus:CreateWindow(config)
             }
         end
 
-        -- ---------- COLORPICKER ----------
         function TabAPI:AddColorpicker(cpConfig)
             cpConfig = cpConfig or {}
             local api = { Value = cpConfig.Default or Color3.fromRGB(255, 255, 255) }
@@ -1458,7 +1406,7 @@ function Cactus:CreateWindow(config)
             })
 
             local Expand = Create("Frame", {
-                BackgroundColor3 = Theme.SurfaceAlt,
+                BackgroundColor3 = Theme.SurfaceAlt, -- FIXED: SurfaceAlt is now defined
                 Size = UDim2.new(1, 0, 0, 0),
                 Position = UDim2.new(0, 0, 0, 38),
                 ClipsDescendants = true,
@@ -1598,6 +1546,7 @@ function Cactus:CreateWindow(config)
             end)
 
             local draggingPad = false
+            local padConnection = nil -- FIXED: Memory leak prevention
             Pad.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 then
                     draggingPad = true
@@ -1606,36 +1555,45 @@ function Cactus:CreateWindow(config)
                     s = relX
                     v = 1 - relY
                     UpdateFromHSV(true)
+
+                    padConnection = UserInputService.InputChanged:Connect(function(input)
+                        if input.UserInputType == Enum.UserInputType.MouseMovement then
+                            local relX2 = math.clamp((input.Position.X - Pad.AbsolutePosition.X) / Pad.AbsoluteSize.X, 0, 1)
+                            local relY2 = math.clamp((input.Position.Y - Pad.AbsolutePosition.Y) / Pad.AbsoluteSize.Y, 0, 1)
+                            s = relX2
+                            v = 1 - relY2
+                            UpdateFromHSV(true)
+                        end
+                    end)
                 end
             end)
             UserInputService.InputEnded:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then draggingPad = false end
-            end)
-            UserInputService.InputChanged:Connect(function(input)
-                if draggingPad and input.UserInputType == Enum.UserInputType.MouseMovement then
-                    local relX = math.clamp((input.Position.X - Pad.AbsolutePosition.X) / Pad.AbsoluteSize.X, 0, 1)
-                    local relY = math.clamp((input.Position.Y - Pad.AbsolutePosition.Y) / Pad.AbsoluteSize.Y, 0, 1)
-                    s = relX
-                    v = 1 - relY
-                    UpdateFromHSV(true)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 and draggingPad then
+                    draggingPad = false
+                    if padConnection then padConnection:Disconnect() end
                 end
             end)
 
             local draggingHue = false
+            local hueConnection = nil -- FIXED: Memory leak prevention
             HueBar.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 then
                     draggingHue = true
                     h = math.clamp((input.Position.X - HueBar.AbsolutePosition.X) / HueBar.AbsoluteSize.X, 0, 1)
                     UpdateFromHSV(true)
+
+                    hueConnection = UserInputService.InputChanged:Connect(function(input)
+                        if input.UserInputType == Enum.UserInputType.MouseMovement then
+                            h = math.clamp((input.Position.X - HueBar.AbsolutePosition.X) / HueBar.AbsoluteSize.X, 0, 1)
+                            UpdateFromHSV(true)
+                        end
+                    end)
                 end
             end)
             UserInputService.InputEnded:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then draggingHue = false end
-            end)
-            UserInputService.InputChanged:Connect(function(input)
-                if draggingHue and input.UserInputType == Enum.UserInputType.MouseMovement then
-                    h = math.clamp((input.Position.X - HueBar.AbsolutePosition.X) / HueBar.AbsoluteSize.X, 0, 1)
-                    UpdateFromHSV(true)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 and draggingHue then
+                    draggingHue = false
+                    if hueConnection then hueConnection:Disconnect() end
                 end
             end)
 
@@ -1672,8 +1630,7 @@ function Cactus:CreateWindow(config)
             end
         end
         pcall(function()
-            writefile(self.ConfigFolder .. "/" .. profileName .. ".json",
-                HttpService:JSONEncode(data))
+            writefile(self.ConfigFolder .. "/" .. profileName .. ".json", HttpService:JSONEncode(data))
         end)
     end
 
