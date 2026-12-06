@@ -850,10 +850,13 @@ end
 -- =========================================================
 local flagRefs, flagOrder, initFires = {}, {}, {}
 local function encode(v)
-    local t = typeof(v)
-    if t == "Color3" then return {t="c", r=v.R, g=v.G, b=v.B}
-    elseif t == "EnumItem" then return {t="k", n=v.Name, e=tostring(v.EnumType)}
     if v == nil then return {t="k"} end
+    local t = typeof(v)
+    if t == "Color3" then
+        return {t="c", r=v.R, g=v.G, b=v.B}
+    elseif t == "EnumItem" then
+        return {t="k", n=v.Name, e=tostring(v.EnumType)}
+    end
     return v
 end
 local function decode(v)
