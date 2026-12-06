@@ -1,170 +1,69 @@
 --[[
-    CactusLib v1.0.0
-    A modern, smooth and elegant UI library for Roblox.
-    Built from scratch. No code shared with Orion.
-
-    Features:
-      - Animated intro sequence with staggered reveal
-      - Spring/bounce hover micro-interactions
-      - Staggered element entrance on tab switch
-      - Sliding tab indicator
-      - Dropdown with built-in search
-      - Colorpicker with HEX input
-      - Tooltips on every element
-      - Config profiles (save / load / delete)
-      - Notification progress bars
-      - Full theme system
+    CactusLib v2.0.0 - "Glass" Edition
+    A modern, glassmorphism-inspired UI library.
+    Layout inspired by sleek dashboard interfaces.
 ]]
 
---============================================================
--- SERVICES
---============================================================
-local Players        = game:GetService("Players")
-local UserInput      = game:GetService("UserInputService")
-local TweenService   = game:GetService("TweenService")
-local RunService     = game:GetService("RunService")
-local HttpService    = game:GetService("HttpService")
-local Lighting       = game:GetService("Lighting")
-local LocalPlayer    = Players.LocalPlayer
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
 
---============================================================
--- CONSTANTS / EASING PRESETS
---============================================================
-local EASE      = Enum.EasingStyle
-local DIR       = Enum.EasingDirection
-
-local T_Fast    = TweenInfo.new(0.16, EASE.Quint,  DIR.Out)
-local T_Normal  = TweenInfo.new(0.26, EASE.Quint,  DIR.Out)
-local T_Slow    = TweenInfo.new(0.42, EASE.Quint,  DIR.Out)
-local T_Bounce  = TweenInfo.new(0.38, EASE.Back,   DIR.Out)
-local T_Spring  = TweenInfo.new(0.55, EASE.Elastic, DIR.Out)
-local T_Linear  = TweenInfo.new(0.20, EASE.Linear, DIR.Out)
-
-local ICONS = {
-    close    = "rbxassetid://7072725342",
-    minimize = "rbxassetid://7072719338",
-    maximize = "rbxassetid://7072720870",
-    arrow    = "rbxassetid://7072706796",
-    check    = "rbxassetid://3944680095",
-    search   = "rbxassetid://3926305904",
-    logo     = "rbxassetid://8834748103",
-    user     = "rbxassetid://4031889928",
+-- ==========================================================
+-- CONFIGURATION & THEME
+-- ==========================================================
+local Theme = {
+    Main = Color3.fromRGB(25, 25, 28),
+    Surface = Color3.fromRGB(35, 35, 40),
+    SurfaceHover = Color3.fromRGB(45, 45, 50),
+    Sidebar = Color3.fromRGB(20, 20, 22),
+    Border = Color3.fromRGB(60, 60, 65),
+    Text = Color3.fromRGB(240, 240, 245),
+    TextDim = Color3.fromRGB(160, 160, 170),
+    Accent = Color3.fromRGB(139, 92, 246), -- Modern Purple
+    Danger = Color3.fromRGB(239, 68, 68),
+    GlassTransparency = 0.15,
+    StrokeTransparency = 0.7
 }
 
---============================================================
--- LIBRARY TABLE
---============================================================
-local CactusLib = {
-    Version      = "1.0.0",
-    ThemeObjects = {},        -- { TagName = {Instance, ...} }
-    Connections  = {},
-    Flags        = {},
-    Themes       = {
-        Default = {
-            Background = Color3.fromRGB(22, 22, 27),
-            Surface    = Color3.fromRGB(30, 30, 37),
-            SurfaceAlt = Color3.fromRGB(36, 36, 44),
-            Border     = Color3.fromRGB(52, 52, 62),
-            Divider    = Color3.fromRGB(44, 44, 54),
-            Text       = Color3.fromRGB(238, 238, 245),
-            TextDim    = Color3.fromRGB(150, 150, 165),
-            Accent     = Color3.fromRGB(34, 197, 145),
-            AccentDark = Color3.fromRGB(22, 150, 110),
-            Danger     = Color3.fromRGB(239, 68, 68),
-        },
-        Midnight = {
-            Background = Color3.fromRGB(14, 16, 26),
-            Surface    = Color3.fromRGB(22, 25, 38),
-            SurfaceAlt = Color3.fromRGB(28, 32, 48),
-            Border     = Color3.fromRGB(44, 50, 72),
-            Divider    = Color3.fromRGB(38, 44, 62),
-            Text       = Color3.fromRGB(226, 232, 240),
-            TextDim    = Color3.fromRGB(148, 163, 184),
-            Accent     = Color3.fromRGB(129, 140, 248),
-            AccentDark = Color3.fromRGB(99, 102, 241),
-            Danger     = Color3.fromRGB(248, 113, 113),
-        },
-        Rose = {
-            Background = Color3.fromRGB(26, 18, 22),
-            Surface    = Color3.fromRGB(36, 25, 31),
-            SurfaceAlt = Color3.fromRGB(45, 32, 40),
-            Border     = Color3.fromRGB(66, 44, 56),
-            Divider    = Color3.fromRGB(52, 36, 46),
-            Text       = Color3.fromRGB(252, 231, 240),
-            TextDim    = Color3.fromRGB(178, 145, 162),
-            Accent     = Color3.fromRGB(244, 114, 182),
-            AccentDark = Color3.fromRGB(219, 39, 119),
-            Danger     = Color3.fromRGB(248, 113, 113),
-        },
-    },
-    ActiveTheme = "Default",
-    ConfigFolder = nil,
-    SaveEnabled  = false,
+local TweenInfoFast = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local TweenInfoBounce = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+-- ==========================================================
+-- LIBRARY SETUP
+-- ==========================================================
+local Cactus = {
+    Window = nil,
+    Tabs = {},
+    ActiveTab = nil,
+    Connections = {},
+    Elements = {}
 }
 
---============================================================
--- SCREEN GUI ROOT
---============================================================
-local Root = Instance.new("ScreenGui")
-Root.Name            = "CactusLib"
-Root.ResetOnSpawn    = false
-Root.IgnoreGuiInset  = true
-Root.ZIndexBehavior  = Enum.ZIndexBehavior.Sibling
-
-if syn and syn.protect_gui then
-    syn.protect_gui(Root)
-    Root.Parent = game:GetService("CoreGui")
-elseif gethui then
-    Root.Parent = gethui()
-else
-    Root.Parent = game:GetService("CoreGui")
-end
-
--- Remove duplicate instances on re-execute
-local parentOfRoot = Root.Parent
-for _, child in ipairs(parentOfRoot:GetChildren()) do
-    if child.Name == "CactusLib" and child ~= Root then
-        child:Destroy()
-    end
-end
-
---============================================================
--- CORE UTILITIES
---============================================================
-local function IsAlive()
-    return Root.Parent ~= nil
-end
-
-local function Connect(signal, callback)
-    if not IsAlive() then return end
-    local conn = signal:Connect(callback)
-    table.insert(CactusLib.Connections, conn)
-    return conn
-end
-
--- Auto-disconnect everything if the GUI is destroyed
-task.spawn(function()
-    while IsAlive() do task.wait(0.5) end
-    for _, c in ipairs(CactusLib.Connections) do
-        pcall(function() c:Disconnect() end)
-    end
-end)
-
--- Generic instance builder
-local function New(className, props, children)
+-- ==========================================================
+-- UI UTILITIES
+-- ==========================================================
+local function Create(className, properties, children)
     local inst = Instance.new(className)
-    for k, v in next, props or {} do
-        inst[k] = v
-    end
-    for _, child in next, children or {} do
-        child.Parent = inst
-    end
+    for k, v in pairs(properties or {}) do inst[k] = v end
+    for _, child in pairs(children or {}) do child.Parent = inst end
     return inst
 end
 
-local function Set(inst, props)
-    for k, v in next, props do inst[k] = v end
-    return inst
+local function AddCorner(inst, radius)
+    return Create("UICorner", {CornerRadius = UDim.new(0, radius or 8), Parent = inst})
+end
+
+local function AddStroke(inst, color, thickness, transparency)
+    return Create("UIStroke", {
+        Color = color or Theme.Border,
+        Thickness = thickness or 1,
+        Transparency = transparency or Theme.StrokeTransparency,
+        Parent = inst
+    })
 end
 
 local function Tween(inst, info, props)
@@ -173,143 +72,18 @@ local function Tween(inst, info, props)
     return t
 end
 
-local function AddCorner(inst, radius)
-    return New("UICorner", {CornerRadius = UDim.new(0, radius or 8), Parent = inst})
-end
+-- ==========================================================
+-- DRAGGING LOGIC
+-- ==========================================================
+local function MakeDraggable(frame, dragArea)
+    local dragging, dragInput, dragStart, startPos
 
-local function AddStroke(inst, color, thickness, transparency)
-    return New("UIStroke", {
-        Color        = color or Color3.fromRGB(255, 255, 255),
-        Thickness    = thickness or 1,
-        Transparency = transparency or 0,
-        Parent       = inst,
-    })
-end
-
-local function AddPadding(inst, t, b, l, r)
-    return New("UIPadding", {
-        PaddingTop    = UDim.new(0, t or 0),
-        PaddingBottom = UDim.new(0, b or 0),
-        PaddingLeft   = UDim.new(0, l or 0),
-        PaddingRight  = UDim.new(0, r or 0),
-        Parent        = inst,
-    })
-end
-
-local function AddList(inst, gap, align)
-    return New("UIListLayout", {
-        Padding     = UDim.new(0, gap or 6),
-        SortOrder   = Enum.SortOrder.LayoutOrder,
-        HorizontalAlignment = align or Enum.HorizontalAlignment.Center,
-        Parent      = inst,
-    })
-end
-
--- Stagger children with a function; great for entrance animations
-local function Stagger(children, fn, delay)
-    for i, child in ipairs(children) do
-        task.delay((i - 1) * (delay or 0.035), function()
-            if child and child.Parent then
-                fn(child, i)
-            end
-        end)
-    end
-end
-
--- Round a number to nearest increment
-local function Snap(value, inc)
-    inc = inc or 1
-    return math.floor(value / inc + 0.5) * inc
-end
-
--- Safely destroy a table of instances
-local function Cleanup(list)
-    for _, inst in ipairs(list or {}) do
-        pcall(function() inst:Destroy() end)
-    end
-end
-
---============================================================
--- THEME SYSTEM
---============================================================
-local function AddTheme(inst, tag)
-    CactusLib.ThemeObjects[tag] = CactusLib.ThemeObjects[tag] or {}
-    table.insert(CactusLib.ThemeObjects[tag], inst)
-
-    local theme = CactusLib.Themes[CactusLib.ActiveTheme]
-
-    if tag == "Accent" then
-        if inst:IsA("UIStroke") then inst.Color = theme.Accent
-        elseif inst:IsA("ImageLabel") then inst.ImageColor3 = theme.Accent
-        elseif inst:IsA("TextLabel") or inst:IsA("TextBox") then inst.TextColor3 = theme.Accent
-        else inst.BackgroundColor3 = theme.Accent end
-    elseif tag == "Danger" then
-        if inst:IsA("ImageLabel") then inst.ImageColor3 = theme.Danger
-        elseif inst:IsA("TextLabel") then inst.TextColor3 = theme.Danger
-        else inst.BackgroundColor3 = theme.Danger end
-    elseif tag == "Divider" then
-        if inst:IsA("UIStroke") then inst.Color = theme.Divider
-        elseif inst:IsA("ScrollingFrame") then inst.ScrollBarImageColor3 = theme.Divider
-        else inst.BackgroundColor3 = theme.Divider end
-    else
-        local color = theme[tag] or theme.Text
-        if inst:IsA("UIStroke") then inst.Color = color
-        elseif inst:IsA("ImageLabel") or inst:IsA("ImageButton") then inst.ImageColor3 = color
-        elseif inst:IsA("TextLabel") or inst:IsA("TextBox") then inst.TextColor3 = color
-        else inst.BackgroundColor3 = color end
-    end
-
-    return inst
-end
-
-local function ApplyTheme()
-    local theme = CactusLib.Themes[CactusLib.ActiveTheme]
-    for tag, list in pairs(CactusLib.ThemeObjects) do
-        for _, inst in ipairs(list) do
-            if not inst.Parent then continue end
-            local color = theme[tag] or theme.Text
-            pcall(function()
-                if tag == "Accent" then
-                    if inst:IsA("UIStroke") then inst.Color = theme.Accent
-                    elseif inst:IsA("ImageLabel") then inst.ImageColor3 = theme.Accent
-                    elseif inst:IsA("TextLabel") then inst.TextColor3 = theme.Accent
-                    else inst.BackgroundColor3 = theme.Accent end
-                elseif tag == "Divider" then
-                    if inst:IsA("UIStroke") then inst.Color = theme.Divider
-                    elseif inst:IsA("ScrollingFrame") then inst.ScrollBarImageColor3 = theme.Divider
-                    else inst.BackgroundColor3 = theme.Divider end
-                else
-                    if inst:IsA("UIStroke") then inst.Color = color
-                    elseif inst:IsA("ImageLabel") or inst:IsA("ImageButton") then inst.ImageColor3 = color
-                    elseif inst:IsA("TextLabel") or inst:IsA("TextBox") then inst.TextColor3 = color
-                    else inst.BackgroundColor3 = color end
-                end
-            end)
-        end
-    end
-end
-
-function CactusLib:SetTheme(name)
-    if not self.Themes[name] then return end
-    self.ActiveTheme = name
-    ApplyTheme()
-end
-
---============================================================
--- DRAG SUPPORT
---============================================================
-local function EnableDrag(handle, target)
-    local dragging   = false
-    local dragInput  = nil
-    local startPos   = nil
-    local startMouse = nil
-
-    Connect(handle.InputBegan, function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-            dragging   = true
-            startMouse = input.Position
-            startPos   = target.Position
+    dragArea.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = frame.Position
+            
             input.Changed:Connect(function()
                 if input.UserInputState == Enum.UserInputState.End then
                     dragging = false
@@ -318,1817 +92,758 @@ local function EnableDrag(handle, target)
         end
     end)
 
-    Connect(handle.InputChanged, function(input)
-        if input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch then
+    dragArea.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
             dragInput = input
         end
     end)
 
-    Connect(UserInput.InputChanged, function(input)
+    UserInputService.InputChanged:Connect(function(input)
         if input == dragInput and dragging then
-            local delta = input.Position - startMouse
-            target.Position = UDim2.new(
-                startPos.X.Scale, startPos.X.Offset + delta.X,
-                startPos.Y.Scale, startPos.Y.Offset + delta.Y
-            )
+            local delta = input.Position - dragStart
+            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
         end
     end)
 end
 
---============================================================
--- NOTIFICATION SYSTEM
---============================================================
-local NotificationStack = New("Frame", {
-    Name                 = "Notifications",
+-- ==========================================================
+-- NOTIFICATIONS
+-- ==========================================================
+local NotifyHolder = Create("Frame", {
+    Name = "Notifications",
     BackgroundTransparency = 1,
-    Position             = UDim2.new(1, -24, 0, 24),
-    Size                 = UDim2.new(0, 320, 1, -48),
-    AnchorPoint          = Vector2.new(1, 0),
-    Parent               = Root,
+    Position = UDim2.new(1, -20, 1, -20),
+    Size = UDim2.new(0, 320, 1, -20),
+    AnchorPoint = Vector2.new(1, 1),
+    Parent = gethui() or game:GetService("CoreGui")
 }, {
-    New("UIListLayout", {
-        Padding            = UDim.new(0, 10),
-        SortOrder          = Enum.SortOrder.LayoutOrder,
-        HorizontalAlignment = Enum.HorizontalAlignment.Right,
-    }),
+    Create("UIListLayout", {
+        Padding = UDim.new(0, 10),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        VerticalAlignment = Enum.VerticalAlignment.Bottom,
+        HorizontalAlignment = Enum.HorizontalAlignment.Right
+    })
 })
 
-local notificationOrder = 0
+function Cactus:Notify(config)
+    config = config or {}
+    local title = config.Title or "Notification"
+    local text = config.Content or "Content"
+    local duration = config.Duration or 5
 
-function CactusLib:Notify(cfg)
-    cfg = cfg or {}
-    cfg.Title  = cfg.Title  or "Notification"
-    cfg.Body   = cfg.Body   or ""
-    cfg.Duration = cfg.Duration or 5
-    cfg.Icon   = cfg.Icon   or ICONS.logo
-    cfg.Accent = cfg.Accent or CactusLib.Themes[CactusLib.ActiveTheme].Accent
-
-    notificationOrder += 1
-    local order = notificationOrder
-
-    local holder = New("Frame", {
-        BackgroundTransparency = 1,
-        Size                   = UDim2.new(1, 0, 0, 0),
-        AutomaticSize          = Enum.AutomaticSize.Y,
-        LayoutOrder            = order,
-        Parent                 = NotificationStack,
-    })
-
-    local card = New("Frame", {
-        BackgroundColor3 = CactusLib.Themes[CactusLib.ActiveTheme].Surface,
-        Size             = UDim2.new(1, 0, 0, 0),
-        AutomaticSize    = Enum.AutomaticSize.Y,
-        Position         = UDim2.new(1, 60, 0, 0),
-        BackgroundTransparency = 0,
-        Parent           = holder,
-    }, {
-        New("UICorner", {CornerRadius = UDim.new(0, 10)}),
-        New("UIStroke", {Color = CactusLib.Themes[CactusLib.ActiveTheme].Border, Thickness = 1}),
-        New("UIPadding", {
-            PaddingTop    = UDim.new(0, 12),
-            PaddingBottom = UDim.new(0, 14),
-            PaddingLeft   = UDim.new(0, 14),
-            PaddingRight  = UDim.new(0, 14),
-        }),
-        New("Frame", { -- accent strip
-            BackgroundColor3 = cfg.Accent,
-            Size             = UDim2.new(0, 3, 1, -8),
-            Position         = UDim2.new(0, -11, 0, 0),
-            BorderSizePixel  = 0,
-            Parent           = holder,
-        }),
-        New("ImageLabel", {
-            Image       = cfg.Icon,
-            ImageColor3 = cfg.Accent,
-            BackgroundTransparency = 1,
-            Size        = UDim2.new(0, 22, 0, 22),
-            Position    = UDim2.new(0, 0, 0, 0),
-            Name        = "Icon",
-        }),
-        New("TextLabel", {
-            Text       = cfg.Title,
-            TextColor3 = CactusLib.Themes[CactusLib.ActiveTheme].Text,
-            Font       = Enum.Font.GothamBold,
-            TextSize   = 14,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            BackgroundTransparency = 1,
-            Size       = UDim2.new(1, -32, 0, 20),
-            Position   = UDim2.new(0, 32, 0, 1),
-            Name       = "Title",
-        }),
-        New("TextLabel", {
-            Text       = cfg.Body,
-            TextColor3 = CactusLib.Themes[CactusLib.ActiveTheme].TextDim,
-            Font       = Enum.Font.GothamMedium,
-            TextSize   = 13,
-            TextWrapped = true,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            BackgroundTransparency = 1,
-            Size       = UDim2.new(1, 0, 0, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            Position   = UDim2.new(0, 0, 0, 26),
-            Name       = "Body",
-        }),
-        New("Frame", { -- progress bar
-            BackgroundColor3 = cfg.Accent,
-            BorderSizePixel  = 0,
-            Size             = UDim2.new(1, 0, 0, 2),
-            Position         = UDim2.new(0, 0, 1, 6),
-            Name             = "Progress",
-        }),
-    })
-
-    AddCorner(card:FindFirstChildOfClass("Frame") or card, 10)
-
-    Tween(card, T_Slow, {Position = UDim2.new(0, 0, 0, 0)})
-    Tween(card.Progress, TweenInfo.new(cfg.Duration, EASE.Linear), {Size = UDim2.new(0, 0, 0, 2)})
-
-    task.spawn(function()
-        task.wait(cfg.Duration)
-        Tween(card, T_Normal, {Position = UDim2.new(1, 60, 0, 0), BackgroundTransparency = 1})
-        Tween(card.Icon, T_Normal, {ImageTransparency = 1})
-        Tween(card.Title, T_Normal, {TextTransparency = 1})
-        Tween(card.Body, T_Normal, {TextTransparency = 1})
-        task.wait(0.5)
-        holder:Destroy()
-    end)
-end
-
---============================================================
--- INTRO SEQUENCE
---============================================================
-local function PlayIntro(cfg, onDone)
-    local backdrop = New("Frame", {
-        BackgroundColor3 = Color3.new(0, 0, 0),
-        BackgroundTransparency = 1,
-        Size             = UDim2.new(1, 0, 1, 0),
-        Parent           = Root,
-        ZIndex           = 50,
-    })
-
-    local logo = New("ImageLabel", {
-        Image       = cfg.Icon,
-        BackgroundTransparency = 1,
-        ImageColor3 = CactusLib.Themes[CactusLib.ActiveTheme].Accent,
-        ImageTransparency = 1,
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position    = UDim2.new(0.5, 0, 0.5, 0),
-        Size        = UDim2.new(0, 0, 0, 0),
-        Rotation    = -45,
-        Parent      = Root,
-        ZIndex      = 51,
-    })
-
-    local text = New("TextLabel", {
-        Text          = cfg.Text,
-        BackgroundTransparency = 1,
-        TextColor3    = CactusLib.Themes[CactusLib.ActiveTheme].Text,
-        Font          = Enum.Font.GothamBold,
-        TextSize      = 24,
-        TextTransparency = 1,
-        AnchorPoint   = Vector2.new(0.5, 0.5),
-        Position      = UDim2.new(0.5, 0, 0.5, 44),
-        Size          = UDim2.new(0, 400, 0, 40),
-        Parent        = Root,
-        ZIndex        = 51,
-    })
-
-    Tween(backdrop, T_Normal, {BackgroundTransparency = 0.4})
-    Tween(logo, T_Spring, {
-        ImageTransparency = 0,
-        Size              = UDim2.new(0, 68, 0, 68),
-        Rotation          = 0,
-    })
-    task.wait(0.55)
-    Tween(text, T_Normal, {TextTransparency = 0, Position = UDim2.new(0.5, 0, 0.5, 56)})
-    task.wait(0.9)
-    Tween(text, T_Normal, {TextTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, 44)})
-    Tween(logo, T_Normal, {ImageTransparency = 1, Size = UDim2.new(0, 44, 0, 44)})
-    Tween(backdrop, T_Normal, {BackgroundTransparency = 1})
-    task.wait(0.35)
-    backdrop:Destroy()
-    logo:Destroy()
-    text:Destroy()
-    if onDone then onDone() end
-end
-
---============================================================
--- ELEMENT FACTORY (shared helpers)
---============================================================
-local function NewHoverRow(parent, height)
-    local row = New("Frame", {
-        BackgroundColor3 = CactusLib.Themes[CactusLib.ActiveTheme].SurfaceAlt,
-        BackgroundTransparency = 1,
-        Size             = UDim2.new(1, 0, 0, height or 36),
-        Parent           = parent,
-    })
-    AddCorner(row, 8)
-    AddTheme(row, "SurfaceAlt")
-    row.BackgroundTransparency = 1
-
-    local baseColor = CactusLib.Themes[CactusLib.ActiveTheme].SurfaceAlt
-
-    Connect(row.MouseEnter, function()
-        Tween(row, T_Fast, {BackgroundTransparency = 0.55})
-    end)
-    Connect(row.MouseLeave, function()
-        Tween(row, T_Fast, {BackgroundTransparency = 1})
-    end)
-
-    return row
-end
-
-local function AddTooltip(inst, text)
-    if not text or text == "" then return end
-    local tip = New("TextLabel", {
-        Text             = text,
-        TextColor3       = CactusLib.Themes[CactusLib.ActiveTheme].Text,
-        BackgroundColor3 = CactusLib.Themes[CactusLib.ActiveTheme].SurfaceAlt,
-        BackgroundTransparency = 0.05,
-        Font             = Enum.Font.GothamMedium,
-        TextSize         = 12,
-        TextWrapped      = true,
-        TextXAlignment   = Enum.TextXAlignment.Left,
-        Size             = UDim2.new(0, 200, 0, 0),
-        AutomaticSize    = Enum.AutomaticSize.Y,
-        Visible          = false,
-        ZIndex           = 200,
-        Parent           = Root,
-    }, {
-        New("UICorner", {CornerRadius = UDim.new(0, 6)}),
-        New("UIStroke", {Color = CactusLib.Themes[CactusLib.ActiveTheme].Border}),
-        New("UIPadding", {
-            PaddingTop    = UDim.new(0, 8),
-            PaddingBottom = UDim.new(0, 8),
-            PaddingLeft   = UDim.new(0, 10),
-            PaddingRight  = UDim.new(0, 10),
-        }),
-    })
-
-    Connect(inst.MouseEnter, function()
-        tip.Position = UDim2.new(0, UserInput:GetMouseLocation().X + 15,
-                                    0, UserInput:GetMouseLocation().Y + 15)
-        tip.Visible = true
-        tip.TextTransparency = 1
-        Tween(tip, T_Fast, {TextTransparency = 0})
-    end)
-    Connect(inst.MouseLeave, function()
-        tip.Visible = false
-    end)
-    return tip
-end
-
---============================================================
--- WINDOW
---============================================================
-function CactusLib:CreateWindow(cfg)
-    cfg = cfg or {}
-    cfg.Title    = cfg.Title    or "CactusLib"
-    cfg.Subtitle = cfg.Subtitle or "v" .. self.Version
-    cfg.Folder   = cfg.Folder   or "CactusLib"
-    cfg.SaveConfig = cfg.SaveConfig or false
-    cfg.Intro    = cfg.Intro ~= false
-    cfg.IntroText = cfg.IntroText or cfg.Title
-    cfg.IntroIcon = cfg.IntroIcon or ICONS.logo
-    cfg.OnClose  = cfg.OnClose or function() end
-
-    self.ConfigFolder = cfg.Folder
-    self.SaveEnabled  = cfg.SaveConfig
-
-    if self.SaveEnabled then
-        if not isfolder(cfg.Folder) then pcall(makefolder, cfg.Folder) end
-    end
-
-    local theme = self.Themes[self.ActiveTheme]
-
-    -- root window frame ------------------------------------------------
-    local win = New("Frame", {
-        Name             = "Window",
-        Size             = UDim2.new(0, 660, 0, 400),
-        Position         = UDim2.new(0.5, -330, 0.5, -200),
-        BackgroundColor3 = theme.Background,
-        BorderSizePixel  = 0,
+    local notif = Create("Frame", {
+        BackgroundColor3 = Theme.Surface,
+        BackgroundTransparency = Theme.GlassTransparency,
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
         ClipsDescendants = true,
-        Visible          = false,
-        Parent           = Root,
+        Parent = NotifyHolder
+    })
+    
+    AddCorner(notif, 10)
+    AddStroke(notif, Theme.Border, 1, 0.5)
+    
+    Create("UIPadding", {PaddingTop = UDim.new(0, 15), PaddingBottom = UDim.new(0, 15), PaddingLeft = UDim.new(0, 15), PaddingRight = UDim.new(0, 15), Parent = notif})
+    
+    Create("TextLabel", {
+        Text = title,
+        Font = Enum.Font.GothamBold,
+        TextSize = 14,
+        TextColor3 = Theme.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 20),
+        Parent = notif
+    })
+    
+    Create("TextLabel", {
+        Text = text,
+        Font = Enum.Font.Gotham,
+        TextSize = 12,
+        TextColor3 = Theme.TextDim,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 16),
+        Position = UDim2.new(0, 0, 0, 22),
+        Parent = notif
+    })
+    
+    local closeBtn = Create("TextButton", {
+        Text = "×",
+        Font = Enum.Font.GothamBold,
+        TextSize = 16,
+        TextColor3 = Theme.TextDim,
+        BackgroundTransparency = 1,
+        Size = UDim2.new(0, 20, 0, 20),
+        Position = UDim2.new(1, -20, 0, 0),
+        Parent = notif
+    })
+    
+    closeBtn.MouseButton1Click:Connect(function()
+        Tween(notif, TweenInfoFast, {BackgroundTransparency = 1})
+        task.wait(0.2)
+        notif:Destroy()
+    end)
+
+    notif.Position = UDim2.new(1, 50, 0, 0)
+    Tween(notif, TweenInfoFast, {Position = UDim2.new(0, 0, 0, 0)})
+
+    task.delay(duration, function()
+        if notif.Parent then
+            Tween(notif, TweenInfoFast, {BackgroundTransparency = 1})
+            task.wait(0.2)
+            notif:Destroy()
+        end
+    end)
+end
+
+-- ==========================================================
+-- MAIN WINDOW & LAYOUT
+-- ==========================================================
+function Cactus:CreateWindow(config)
+    config = config or {}
+    config.Title = config.Title or "Cactus Library"
+    config.Subtitle = config.Subtitle or "Dashboard"
+
+    local ScreenGui = Create("ScreenGui", {
+        Name = "CactusUI",
+        ResetOnSpawn = false,
+        Parent = gethui() or game:GetService("CoreGui")
+    })
+
+    -- Main Window Frame (Glass)
+    local Main = Create("Frame", {
+        Name = "Main",
+        Size = UDim2.new(0, 700, 0, 450),
+        Position = UDim2.new(0.5, -350, 0.5, -225),
+        BackgroundColor3 = Theme.Main,
+        BackgroundTransparency = Theme.GlassTransparency,
+        BorderSizePixel = 0,
+        Parent = ScreenGui
+    })
+    AddCorner(Main, 12)
+    AddStroke(Main, Theme.Border, 1, 0.6)
+
+    -- Top Bar
+    local TopBar = Create("Frame", {
+        Name = "TopBar",
+        Size = UDim2.new(1, 0, 0, 50),
+        BackgroundTransparency = 1,
+        Parent = Main
+    })
+    
+    -- Title & Subtitle
+    Create("TextLabel", {
+        Text = config.Title,
+        Font = Enum.Font.GothamBold,
+        TextSize = 16,
+        TextColor3 = Theme.Text,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -100, 0, 20),
+        Position = UDim2.new(0, 60, 0, 10),
+        Parent = TopBar
+    })
+    
+    Create("TextLabel", {
+        Text = config.Subtitle,
+        Font = Enum.Font.Gotham,
+        TextSize = 12,
+        TextColor3 = Theme.TextDim,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, -100, 0, 16),
+        Position = UDim2.new(0, 60, 0, 26),
+        Parent = TopBar
+    })
+    
+    -- Top Bar Icon
+    Create("ImageLabel", {
+        Image = "rbxassetid://8834748103", -- Generic logo
+        ImageColor3 = Theme.Accent,
+        BackgroundTransparency = 1,
+        Size = UDim2.new(0, 24, 0, 24),
+        Position = UDim2.new(0, 20, 0.5, -12),
+        Parent = TopBar
+    })
+
+    -- Window Controls
+    local Controls = Create("Frame", {
+        BackgroundTransparency = 1,
+        Size = UDim2.new(0, 90, 0, 20),
+        Position = UDim2.new(1, -110, 0.5, -10),
+        Parent = TopBar
     }, {
-        New("UICorner", {CornerRadius = UDim.new(0, 12)}),
-        New("UIStroke", {Color = theme.Border, Thickness = 1}),
-    })
-    AddTheme(win, "Background")
-
-    -- content layout split
-    local sidebar = New("Frame", {
-        Size             = UDim2.new(0, 168, 1, -16),
-        Position         = UDim2.new(0, 8, 0, 8),
-        BackgroundColor3 = theme.Surface,
-        BorderSizePixel  = 0,
-        Parent           = win,
-    }, {
-        New("UICorner", {CornerRadius = UDim.new(0, 10)}),
-        New("UIStroke", {Color = theme.Border, Thickness = 1}),
-    })
-    AddTheme(sidebar, "Surface")
-
-    local contentArea = New("Frame", {
-        Size             = UDim2.new(1, -184, 1, -16),
-        Position         = UDim2.new(0, 176, 0, 8),
-        BackgroundTransparency = 1,
-        Parent           = win,
+        Create("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), HorizontalAlignment = Enum.HorizontalAlignment.Right})
     })
 
-    -- header in sidebar
-    local brand = New("Frame", {
-        Size             = UDim2.new(1, -20, 0, 56),
-        Position         = UDim2.new(0, 10, 0, 10),
-        BackgroundTransparency = 1,
-        Parent           = sidebar,
-    })
-
-    New("ImageLabel", {
-        Image            = ICONS.logo,
-        ImageColor3      = theme.Accent,
-        BackgroundTransparency = 1,
-        Size             = UDim2.new(0, 26, 0, 26),
-        Position         = UDim2.new(0, 0, 0, 4),
-        Parent           = brand,
-    })
-
-    New("TextLabel", {
-        Text             = cfg.Title,
-        TextColor3       = theme.Text,
-        Font             = Enum.Font.GothamBold,
-        TextSize         = 16,
-        BackgroundTransparency = 1,
-        TextXAlignment   = Enum.TextXAlignment.Left,
-        Size             = UDim2.new(1, -34, 0, 16),
-        Position         = UDim2.new(0, 34, 0, 2),
-        Parent           = brand,
-    })
-
-    New("TextLabel", {
-        Text             = cfg.Subtitle,
-        TextColor3       = theme.TextDim,
-        Font             = Enum.Font.GothamMedium,
-        TextSize         = 12,
-        BackgroundTransparency = 1,
-        TextXAlignment   = Enum.TextXAlignment.Left,
-        Size             = UDim2.new(1, -34, 0, 14),
-        Position         = UDim2.new(0, 34, 0, 20),
-        Parent           = brand,
-    })
-
-    -- minimize + close buttons
-    local btnRow = New("Frame", {
-        Size             = UDim2.new(1, -20, 0, 22),
-        Position         = UDim2.new(0, 10, 0, 74),
-        BackgroundTransparency = 1,
-        Parent           = sidebar,
-    })
-
-    local closeBtn = New("TextButton", {
-        Text             = "",
-        BackgroundColor3 = theme.SurfaceAlt,
-        BorderSizePixel  = 0,
-        Size             = UDim2.new(0, 20, 0, 20),
-        Position         = UDim2.new(1, -20, 0, 0),
-        AutoButtonColor  = false,
-        Parent           = btnRow,
-    }, {
-        New("UICorner", {CornerRadius = UDim.new(0, 5)}),
-        New("ImageLabel", {
-            Image            = ICONS.close,
-            ImageColor3      = theme.TextDim,
+    local function CreateControl(text, hoverColor)
+        local btn = Create("TextButton", {
+            Text = text,
+            Font = Enum.Font.GothamBold,
+            TextSize = 14,
+            TextColor3 = Theme.TextDim,
             BackgroundTransparency = 1,
-            Size             = UDim2.new(0, 12, 0, 12),
-            Position         = UDim2.new(0.5, -6, 0.5, -6),
-            Name             = "Icon",
-        }),
-    })
-
-    local minimizeBtn = New("TextButton", {
-        Text             = "",
-        BackgroundColor3 = theme.SurfaceAlt,
-        BorderSizePixel  = 0,
-        Size             = UDim2.new(0, 20, 0, 20),
-        Position         = UDim2.new(1, -46, 0, 0),
-        AutoButtonColor  = false,
-        Parent           = btnRow,
-    }, {
-        New("UICorner", {CornerRadius = UDim.new(0, 5)}),
-        New("ImageLabel", {
-            Image            = ICONS.minimize,
-            ImageColor3      = theme.TextDim,
-            BackgroundTransparency = 1,
-            Size             = UDim2.new(0, 12, 0, 12),
-            Position         = UDim2.new(0.5, -6, 0.5, -6),
-            Name             = "Icon",
-        }),
-    })
-
-    -- drag support
-    local dragHandle = New("Frame", {
-        Size             = UDim2.new(1, 0, 0, 0),
-        BackgroundTransparency = 1,
-        Position         = UDim2.new(0, 0, 0, 0),
-        Parent           = win,
-        SizeConstraint   = nil,
-    })
-    dragHandle.Size = UDim2.new(1, 0, 1, 0)
-    EnableDrag(dragHandle, win)
-    dragHandle.ZIndex = 0
-    dragHandle.Active = true
-    -- put behind everything else so clicks pass through
-    dragHandle.Parent = win
-    dragHandle:ClearAllChildren()
-    -- actually we want a top bar for dragging
-    local topDrag = New("TextButton", {
-        Text             = "",
-        BackgroundTransparency = 1,
-        Size             = UDim2.new(1, 0, 0, 40),
-        Position         = UDim2.new(0, 0, 0, 0),
-        AutoButtonColor  = false,
-        Parent           = win,
-        ZIndex           = 5,
-    })
-    EnableDrag(topDrag, win)
-    dragHandle:Destroy()
-
-    -- hover effects on close/min
-    local function styleBtn(btn)
-        Connect(btn.MouseEnter, function()
-            Tween(btn, T_Fast, {BackgroundColor3 = theme.Divider})
-        end)
-        Connect(btn.MouseLeave, function()
-            Tween(btn, T_Fast, {BackgroundColor3 = theme.SurfaceAlt})
-        end)
+            Size = UDim2.new(0, 20, 0, 20),
+            Parent = Controls
+        })
+        btn.MouseEnter:Connect(function() Tween(btn, TweenInfoFast, {TextColor3 = hoverColor or Theme.Text}) end)
+        btn.MouseLeave:Connect(function() Tween(btn, TweenInfoFast, {TextColor3 = Theme.TextDim}) end)
+        return btn
     end
-    styleBtn(closeBtn)
-    styleBtn(minimizeBtn)
 
-    -- tabs section (inside sidebar)
-    local tabScroll = New("ScrollingFrame", {
+    local MinBtn = CreateControl("—")
+    local CloseBtn = CreateControl("×", Theme.Danger)
+
+    MakeDraggable(Main, TopBar)
+
+    CloseBtn.MouseButton1Click:Connect(function()
+        Tween(Main, TweenInfoFast, {Size = UDim2.new(0, 700, 0, 0), BackgroundTransparency = 1})
+        task.wait(0.2)
+        ScreenGui:Destroy()
+    end)
+
+    -- Sidebar
+    local Sidebar = Create("Frame", {
+        Name = "Sidebar",
+        Size = UDim2.new(0, 180, 1, -70),
+        Position = UDim2.new(0, 10, 0, 60),
+        BackgroundColor3 = Theme.Sidebar,
+        BackgroundTransparency = 0.3,
+        BorderSizePixel = 0,
+        Parent = Main
+    })
+    AddCorner(Sidebar, 10)
+    AddStroke(Sidebar, Theme.Border, 1, 0.8)
+
+    local TabScrolling = Create("ScrollingFrame", {
+        Size = UDim2.new(1, -10, 1, -10),
+        Position = UDim2.new(0, 5, 0, 5),
         BackgroundTransparency = 1,
-        Size             = UDim2.new(1, -12, 1, -128),
-        Position         = UDim2.new(0, 6, 0, 104),
         ScrollBarThickness = 0,
-        CanvasSize       = UDim2.new(0, 0, 0, 0),
-        Parent           = sidebar,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        Parent = Sidebar
     }, {
-        New("UIListLayout", {
-            Padding            = UDim.new(0, 4),
-            SortOrder          = Enum.SortOrder.LayoutOrder,
-        }),
+        Create("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder})
     })
 
-    -- config folder setup
-    local loadedFlags = {}
-    local function SaveCfg()
-        if not CactusLib.SaveEnabled or not isfolder(cfg.Folder) then return end
-        local data = {}
-        for name, flag in pairs(CactusLib.Flags) do
-            if flag.Save ~= false and flag.Get then
-                data[name] = flag:Get()
-            end
-        end
-        pcall(function()
-            writefile(cfg.Folder .. "/" .. game.GameId .. ".json",
-                HttpService:JSONEncode(data))
-        end)
-    end
+    -- Content Area
+    local ContentArea = Create("Frame", {
+        Name = "ContentArea",
+        Size = UDim2.new(1, -200, 1, -70),
+        Position = UDim2.new(0, 190, 0, 60),
+        BackgroundTransparency = 1,
+        Parent = Main
+    })
 
-    local function LoadCfg()
-        if not CactusLib.SaveEnabled or not isfolder(cfg.Folder) then return end
-        local path = cfg.Folder .. "/" .. game.GameId .. ".json"
-        if not isfile(path) then return end
-        local ok, data = pcall(function()
-            return HttpService:JSONDecode(readfile(path))
-        end)
-        if not ok or type(data) ~= "table" then return end
-        for name, value in pairs(data) do
-            local flag = CactusLib.Flags[name]
-            if flag and flag.Set then
-                pcall(function() flag:Set(value) end)
-            end
-        end
-    end
+    -- Methods to Add Tabs
+    local TabCount = 0
+    
+    function Cactus:AddTab(tabConfig)
+        tabConfig = tabConfig or {}
+        tabConfig.Name = tabConfig.Name or "Tab"
+        tabConfig.Icon = tabConfig.Icon or "rbxassetid://7072706796" -- Default icon
+        TabCount = TabCount + 1
 
-    function CactusLib:SaveConfig()
-        SaveCfg()
-    end
-
-    function CactusLib:LoadConfig()
-        LoadCfg()
-    end
-
-    function CactusLib:DeleteConfig()
-        if not self.SaveEnabled then return end
-        local path = cfg.Folder .. "/" .. game.GameId .. ".json"
-        pcall(function()
-            if isfile(path) then delfile(path) end
-        end)
-    end
-
-    -- hide/show
-    local hidden = false
-    Connect(closeBtn.MouseButton1Click, function()
-        hidden = true
-        Tween(win, T_Normal, {Size = UDim2.new(0, 660, 0, 400), BackgroundTransparency = 1})
-        win.Visible = false
-        cfg.OnClose()
-        CactusLib:Notify({
-            Title = "Hidden",
-            Body  = "Press RightShift to show the window again.",
-            Duration = 4,
-        })
-    end)
-
-    Connect(UserInput.InputBegan, function(input)
-        if input.KeyCode == Enum.KeyCode.RightShift and hidden then
-            hidden = false
-            win.Visible = true
-            win.BackgroundTransparency = 0
-        end
-    end)
-
-    -- minimize animation
-    local minimized = false
-    Connect(minimizeBtn.MouseButton1Click, function()
-        minimized = not minimized
-        if minimized then
-            Tween(win, T_Slow, {Size = UDim2.new(0, 168 + 16, 0, 400)})
-            contentArea.Visible = false
-        else
-            Tween(win, T_Slow, {Size = UDim2.new(0, 660, 0, 400)})
-            task.wait(0.08)
-            contentArea.Visible = true
-        end
-    end)
-
-    --============================================================
-    -- TAB CREATION
-    --============================================================
-    local tabs = {}
-    local currentTab = nil
-    local tabOrder = 0
-
-    local function ActivateTab(tabFrame)
-        if currentTab == tabFrame then return end
-        currentTab = tabFrame
-
-        for _, t in ipairs(tabs) do
-            local isActive = t.Frame == tabFrame
-            Tween(t.Frame, T_Fast, {
-                BackgroundTransparency = isActive and 0 or 1,
-            })
-            Tween(t.Label, T_Fast, {
-                TextColor3 = isActive and theme.Text or theme.TextDim,
-            })
-            if t.Icon then
-                Tween(t.Icon, T_Fast, {
-                    ImageColor3 = isActive and theme.Accent or theme.TextDim,
-                })
-            end
-        end
-
-        -- hide all content, show this one with stagger
-        for _, t in ipairs(tabs) do
-            if t.Frame ~= tabFrame then
-                t.Content.Visible = false
-            end
-        end
-
-        local target
-        for _, t in ipairs(tabs) do
-            if t.Frame == tabFrame then target = t end
-        end
-        if not target then return end
-
-        target.Content.Visible = true
-
-        local children = target.Content:GetChildren()
-        local animated = {}
-        for _, c in ipairs(children) do
-            if c:IsA("GuiObject") then
-                animated[#animated+1] = c
-            end
-        end
-        Stagger(animated, function(obj)
-            obj.BackgroundTransparency = obj.BackgroundTransparency == 0 and 1 or obj.BackgroundTransparency
-            Tween(obj, T_Normal, {BackgroundTransparency = 0})
-        end, 0.03)
-    end
-
-    function CactusLib:AddTab(tabCfg)
-        tabCfg = tabCfg or {}
-        tabCfg.Name = tabCfg.Name or "Tab"
-        tabCfg.Icon = tabCfg.Icon or nil
-        tabOrder += 1
-
-        local btn = New("TextButton", {
-            Text             = "",
-            BackgroundColor3 = theme.SurfaceAlt,
+        local TabBtn = Create("TextButton", {
+            Text = "",
+            BackgroundColor3 = Theme.Surface,
             BackgroundTransparency = 1,
-            Size             = UDim2.new(1, 0, 0, 32),
-            LayoutOrder      = tabOrder,
-            AutoButtonColor  = false,
-            Parent           = tabScroll,
-        }, {
-            New("UICorner", {CornerRadius = UDim.new(0, 8)}),
+            Size = UDim2.new(1, 0, 0, 36),
+            LayoutOrder = TabCount,
+            Parent = TabScrolling
+        })
+        AddCorner(TabBtn, 8)
+
+        local Icon = Create("ImageLabel", {
+            Image = tabConfig.Icon,
+            ImageColor3 = Theme.TextDim,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(0, 16, 0, 16),
+            Position = UDim2.new(0, 12, 0.5, -8),
+            Parent = TabBtn
         })
 
-        local icon = nil
-        if tabCfg.Icon then
-            icon = New("ImageLabel", {
-                Image            = tabCfg.Icon,
-                ImageColor3      = theme.TextDim,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(0, 16, 0, 16),
-                Position         = UDim2.new(0, 10, 0.5, -8),
-                Parent           = btn,
-            })
-        end
-
-        local label = New("TextLabel", {
-            Text             = tabCfg.Name,
-            TextColor3       = theme.TextDim,
-            Font             = Enum.Font.GothamMedium,
-            TextSize         = 13,
-            TextXAlignment   = Enum.TextXAlignment.Left,
+        local Label = Create("TextLabel", {
+            Text = tabConfig.Name,
+            Font = Enum.Font.GothamMedium,
+            TextSize = 13,
+            TextColor3 = Theme.TextDim,
+            TextXAlignment = Enum.TextXAlignment.Left,
             BackgroundTransparency = 1,
-            Size             = UDim2.new(1, -40, 1, 0),
-            Position         = UDim2.new(0, icon and 34 or 12, 0, 0),
-            Parent           = btn,
+            Size = UDim2.new(1, -40, 1, 0),
+            Position = UDim2.new(0, 36, 0, 0),
+            Parent = TabBtn
         })
 
-        local content = New("ScrollingFrame", {
+        local Container = Create("ScrollingFrame", {
+            Size = UDim2.new(1, 0, 1, 0),
             BackgroundTransparency = 1,
-            Size             = UDim2.new(1, 0, 1, 0),
             ScrollBarThickness = 4,
-            ScrollBarImageColor3 = theme.Divider,
-            CanvasSize       = UDim2.new(0, 0, 0, 0),
-            Visible          = false,
-            Parent           = contentArea,
+            ScrollBarImageColor3 = Theme.Border,
+            CanvasSize = UDim2.new(0, 0, 0, 0),
+            Visible = false,
+            Parent = ContentArea
         }, {
-            New("UIListLayout", {
-                Padding            = UDim.new(0, 8),
-                SortOrder          = Enum.SortOrder.LayoutOrder,
-            }),
-            New("UIPadding", {
-                PaddingRight = UDim.new(0, 8),
-                PaddingTop   = UDim.new(0, 4),
-            }),
+            Create("UIListLayout", {Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder}),
+            Create("UIPadding", {PaddingRight = UDim.new(0, 10)})
         })
 
-        local list = content:FindFirstChildOfClass("UIListLayout")
-        Connect(list:GetPropertyChangedSignal("AbsoluteContentSize"), function()
-            content.CanvasSize = UDim2.new(0, 0, 0, list.AbsoluteContentSize.Y + 12)
+        local listLayout = Container:FindFirstChildOfClass("UIListLayout")
+        listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+            Container.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 20)
         end)
 
-        local tabEntry = {Frame = btn, Label = label, Icon = icon, Content = content}
-        tabs[#tabs+1] = tabEntry
+        local tabData = {Button = TabBtn, Container = Container, Icon = Icon, Label = Label}
+        table.insert(self.Tabs, tabData)
 
-        Connect(btn.MouseButton1Click, function()
-            ActivateTab(btn)
+        -- Tab Switching Logic
+        TabBtn.MouseButton1Click:Connect(function()
+            for _, t in ipairs(self.Tabs) do
+                Tween(t.Icon, TweenInfoFast, {ImageColor3 = Theme.TextDim})
+                Tween(t.Label, TweenInfoFast, {TextColor3 = Theme.TextDim})
+                Tween(t.Button, TweenInfoFast, {BackgroundTransparency = 1})
+                t.Container.Visible = false
+            end
+
+            Tween(Icon, TweenInfoFast, {ImageColor3 = Theme.Accent})
+            Tween(Label, TweenInfoFast, {TextColor3 = Theme.Text})
+            Tween(TabBtn, TweenInfoFast, {BackgroundTransparency = 0.7})
+            
+            Container.Visible = true
+            -- Stagger animation for elements
+            local children = Container:GetChildren()
+            for i, child in ipairs(children) do
+                if child:IsA("Frame") then
+                    child.Position = UDim2.new(0, 0, 0, 20)
+                    child.BackgroundTransparency = 1
+                    task.delay(i * 0.03, function()
+                        Tween(child, TweenInfoBounce, {Position = UDim2.new(0, 0, 0, 0)})
+                        Tween(child, TweenInfoFast, {BackgroundTransparency = Theme.GlassTransparency})
+                    end)
+                end
+            end
         end)
-        Connect(btn.MouseEnter, function()
-            if currentTab ~= btn then
-                Tween(btn, T_Fast, {BackgroundTransparency = 0.7})
+
+        TabBtn.MouseEnter:Connect(function()
+            if Container.Visible == false then
+                Tween(TabBtn, TweenInfoFast, {BackgroundTransparency = 0.8})
             end
         end)
-        Connect(btn.MouseLeave, function()
-            if currentTab ~= btn then
-                Tween(btn, T_Fast, {BackgroundTransparency = 1})
+        TabBtn.MouseLeave:Connect(function()
+            if Container.Visible == false then
+                Tween(TabBtn, TweenInfoFast, {BackgroundTransparency = 1})
             end
         end)
 
-        if #tabs == 1 then
-            task.defer(function()
-                ActivateTab(btn)
+        -- API for this specific Tab
+        local TabAPI = {}
+
+        -- Helper to create a Card (Base for all elements)
+        local function CreateCard(height, layoutOrder)
+            local Card = Create("Frame", {
+                Size = UDim2.new(1, 0, 0, height),
+                BackgroundColor3 = Theme.Surface,
+                BackgroundTransparency = Theme.GlassTransparency,
+                BorderSizePixel = 0,
+                LayoutOrder = layoutOrder,
+                Parent = Container
+            })
+            AddCorner(Card, 10)
+            AddStroke(Card, Theme.Border, 1, 0.8)
+            
+            Card.MouseEnter:Connect(function()
+                Tween(Card, TweenInfoFast, {BackgroundColor3 = Theme.SurfaceHover})
             end)
+            Card.MouseLeave:Connect(function()
+                Tween(Card, TweenInfoFast, {BackgroundColor3 = Theme.Surface})
+            end)
+            return Card
         end
 
-        --============================================================
-        -- SECTION + ELEMENT BUILDER
-        --============================================================
-        local tabApi = {}
-
-        local function buildElementFrame(config)
-            local holder = New("Frame", {
-                BackgroundColor3 = theme.Surface,
-                Size             = UDim2.new(1, 0, 0, config.Height or 36),
-                Parent           = config.Parent,
-                BorderSizePixel  = 0,
+        function TabAPI:AddSection(sectionConfig)
+            sectionConfig = sectionConfig or {}
+            local section = Create("TextLabel", {
+                Text = sectionConfig.Name or "Section",
+                Font = Enum.Font.GothamBold,
+                TextSize = 14,
+                TextColor3 = Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
                 BackgroundTransparency = 1,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-                New("UIStroke", {Color = theme.Border, Thickness = 1, Transparency = 0.5}),
+                Size = UDim2.new(1, 0, 0, 24),
+                Parent = Container
             })
-            AddTheme(holder, "Surface")
-            holder.BackgroundTransparency = 1
-            local stroke = holder:FindFirstChildOfClass("UIStroke")
-
-            local baseColor = theme.Surface
-            Connect(holder.MouseEnter, function()
-                Tween(holder, T_Fast, {BackgroundTransparency = 0.35})
-                Tween(stroke, T_Fast, {Transparency = 0})
-            end)
-            Connect(holder.MouseLeave, function()
-                Tween(holder, T_Fast, {BackgroundTransparency = 1})
-                Tween(stroke, T_Fast, {Transparency = 0.5})
-            end)
-
-            return holder, stroke
+            Create("TextLabel", {
+                Text = "⌘", -- Little icon
+                Font = Enum.Font.GothamBold,
+                TextSize = 14,
+                TextColor3 = Theme.TextDim,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(0, 20, 1, 0),
+                Position = UDim2.new(0, -20, 0, 0),
+                Parent = section
+            })
         end
 
-        -- ---------- BUTTON ----------
-        function tabApi:AddButton(btnCfg)
-            btnCfg = btnCfg or {}
-            btnCfg.Name     = btnCfg.Name     or "Button"
-            btnCfg.Callback = btnCfg.Callback or function() end
-            btnCfg.Tooltip  = btnCfg.Tooltip  or nil
-
-            local holder = buildElementFrame({Height = 36, Parent = content})
-
-            New("TextLabel", {
-                Text             = btnCfg.Name,
-                TextColor3       = theme.Text,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 13,
-                TextXAlignment   = Enum.TextXAlignment.Left,
+        function TabAPI:AddButton(btnConfig)
+            btnConfig = btnConfig or {}
+            local Card = CreateCard(60)
+            
+            Create("TextLabel", {
+                Text = btnConfig.Name or "Button",
+                Font = Enum.Font.GothamBold,
+                TextSize = 14,
+                TextColor3 = Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
                 BackgroundTransparency = 1,
-                Size             = UDim2.new(1, -20, 1, 0),
-                Position         = UDim2.new(0, 14, 0, 0),
-                Parent           = holder,
+                Size = UDim2.new(1, -20, 0, 20),
+                Position = UDim2.new(0, 15, 0, 10),
+                Parent = Card
             })
-
-            New("ImageLabel", {
-                Image            = ICONS.arrow,
-                ImageColor3      = theme.TextDim,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(0, 14, 0, 14),
-                Position         = UDim2.new(1, -28, 0.5, -7),
-                Rotation         = -90,
-                Parent           = holder,
-            })
-
-            local clickArea = New("TextButton", {
-                Text             = "",
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 1, 0),
-                AutoButtonColor  = false,
-                Parent           = holder,
-            })
-
-            Connect(clickArea.MouseButton1Click, function()
-                Tween(holder, T_Bounce, {Size = UDim2.new(0.97, 0, 0, 36)})
-                task.delay(0.1, function()
-                    Tween(holder, T_Bounce, {Size = UDim2.new(1, 0, 0, 36)})
-                end)
-                task.spawn(btnCfg.Callback)
-            end)
-
-            if btnCfg.Tooltip then AddTooltip(holder, btnCfg.Tooltip) end
-
-            return {
-                Set = function(_, newText)
-                    holder:FindFirstChildWhichIsA("TextLabel").Text = newText
-                end
-            }
-        end
-
-        -- ---------- TOGGLE ----------
-        function tabApi:AddToggle(togCfg)
-            togCfg = togCfg or {}
-            togCfg.Name     = togCfg.Name     or "Toggle"
-            togCfg.Default  = togCfg.Default  or false
-            togCfg.Callback = togCfg.Callback or function() end
-            togCfg.Flag     = togCfg.Flag     or nil
-            togCfg.Save     = togCfg.Save     ~= false
-            togCfg.Tooltip  = togCfg.Tooltip  or nil
-
-            local value = togCfg.Default
-            local holder = buildElementFrame({Height = 36, Parent = content})
-
-            New("TextLabel", {
-                Text             = togCfg.Name,
-                TextColor3       = theme.Text,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 13,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, -70, 1, 0),
-                Position         = UDim2.new(0, 14, 0, 0),
-                Parent           = holder,
-            })
-
-            local pill = New("Frame", {
-                BackgroundColor3 = value and theme.Accent or theme.SurfaceAlt,
-                BorderSizePixel  = 0,
-                Size             = UDim2.new(0, 36, 0, 20),
-                Position         = UDim2.new(1, -50, 0.5, -10),
-                Parent           = holder,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-            })
-
-            local knob = New("Frame", {
-                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-                Size             = UDim2.new(0, 14, 0, 14),
-                Position         = value and UDim2.new(0, 19, 0.5, -7) or UDim2.new(0, 3, 0.5, -7),
-                Parent           = pill,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-            })
-
-            local clickArea = New("TextButton", {
-                Text             = "",
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 1, 0),
-                AutoButtonColor  = false,
-                Parent           = holder,
-            })
-
-            local api = {Flag = togCfg.Flag, Save = togCfg.Save}
-
-            function api:Get() return value end
-            function api:Set(v)
-                value = v
-                Tween(pill, T_Spring, {BackgroundColor3 = value and theme.Accent or theme.SurfaceAlt})
-                Tween(knob, T_Spring, {Position = value and UDim2.new(0, 19, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)})
-                task.spawn(function() togCfg.Callback(value) end)
-            end
-
-            Connect(clickArea.MouseButton1Click, function()
-                api:Set(not value)
-                if CactusLib.SaveEnabled then SaveCfg() end
-            end)
-
-            if togCfg.Tooltip then AddTooltip(holder, togCfg.Tooltip) end
-            api:Set(togCfg.Default)
-            if togCfg.Flag then CactusLib.Flags[togCfg.Flag] = api end
-            return api
-        end
-
-        -- ---------- SLIDER ----------
-        function tabApi:AddSlider(sliCfg)
-            sliCfg = sliCfg or {}
-            sliCfg.Name      = sliCfg.Name      or "Slider"
-            sliCfg.Min       = sliCfg.Min       or 0
-            sliCfg.Max       = sliCfg.Max       or 100
-            sliCfg.Default   = sliCfg.Default   or sliCfg.Min
-            sliCfg.Increment = sliCfg.Increment or 1
-            sliCfg.Callback  = sliCfg.Callback  or function() end
-            sliCfg.Flag      = sliCfg.Flag      or nil
-            sliCfg.Save      = sliCfg.Save      ~= false
-            sliCfg.Suffix    = sliCfg.Suffix    or ""
-            sliCfg.Tooltip   = sliCfg.Tooltip   or nil
-
-            local value = sliCfg.Default
-            local holder = buildElementFrame({Height = 58, Parent = content})
-
-            New("TextLabel", {
-                Text             = sliCfg.Name,
-                TextColor3       = theme.Text,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 13,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, -80, 0, 16),
-                Position         = UDim2.new(0, 14, 0, 10),
-                Parent           = holder,
-            })
-
-            local valueLabel = New("TextLabel", {
-                Text             = tostring(value) .. sliCfg.Suffix,
-                TextColor3       = theme.Accent,
-                Font             = Enum.Font.GothamBold,
-                TextSize         = 12,
-                TextXAlignment   = Enum.TextXAlignment.Right,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(0, 70, 0, 16),
-                Position         = UDim2.new(1, -84, 0, 10),
-                Parent           = holder,
-            })
-
-            local track = New("Frame", {
-                BackgroundColor3 = theme.SurfaceAlt,
-                Size             = UDim2.new(1, -28, 0, 5),
-                Position         = UDim2.new(0, 14, 0, 40),
-                Parent           = holder,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-            })
-
-            local fill = New("Frame", {
-                BackgroundColor3 = theme.Accent,
-                Size             = UDim2.new(0, 0, 1, 0),
-                BorderSizePixel  = 0,
-                Parent           = track,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-            })
-
-            local knob = New("Frame", {
-                BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-                Size             = UDim2.new(0, 13, 0, 13),
-                AnchorPoint      = Vector2.new(0.5, 0.5),
-                Position         = UDim2.new(0, 0, 0.5, 0),
-                BorderSizePixel  = 0,
-                Parent           = track,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-                New("UIStroke", {Color = theme.Accent, Thickness = 2}),
-            })
-
-            local dragging = false
-
-            local function UpdateFromX(x)
-                local rel = math.clamp((x - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
-                local raw = sliCfg.Min + (sliCfg.Max - sliCfg.Min) * rel
-                value = math.clamp(Snap(raw, sliCfg.Increment), sliCfg.Min, sliCfg.Max)
-                api:Set(value, false)
-            end
-
-            Connect(track.InputBegan, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1
-                or input.UserInputType == Enum.UserInputType.Touch then
-                    dragging = true
-                    UpdateFromX(input.Position.X)
-                end
-            end)
-            Connect(UserInput.InputEnded, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1
-                or input.UserInputType == Enum.UserInputType.Touch then
-                    if dragging then
-                        dragging = false
-                        if CactusLib.SaveEnabled then SaveCfg() end
-                    end
-                end
-            end)
-            Connect(UserInput.InputChanged, function(input)
-                if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
-                or input.UserInputType == Enum.UserInputType.Touch) then
-                    UpdateFromX(input.Position.X)
-                end
-            end)
-
-            local api = {Flag = sliCfg.Flag, Save = sliCfg.Save}
-            function api:Get() return value end
-            function api:Set(v, call)
-                value = math.clamp(Snap(v, sliCfg.Increment), sliCfg.Min, sliCfg.Max)
-                local ratio = (value - sliCfg.Min) / (sliCfg.Max - sliCfg.Min)
-                Tween(fill, T_Fast, {Size = UDim2.new(ratio, 0, 1, 0)})
-                Tween(knob, T_Fast, {Position = UDim2.new(ratio, 0, 0.5, 0)})
-                valueLabel.Text = tostring(value) .. sliCfg.Suffix
-                if call ~= false then task.spawn(function() sliCfg.Callback(value) end) end
-            end
-
-            if sliCfg.Tooltip then AddTooltip(holder, sliCfg.Tooltip) end
-            api:Set(sliCfg.Default, false)
-            if sliCfg.Flag then CactusLib.Flags[sliCfg.Flag] = api end
-            return api
-        end
-
-        -- ---------- DROPDOWN (with search) ----------
-        function tabApi:AddDropdown(ddCfg)
-            ddCfg = ddCfg or {}
-            ddCfg.Name     = ddCfg.Name     or "Dropdown"
-            ddCfg.Options  = ddCfg.Options  or {}
-            ddCfg.Default  = ddCfg.Default  or (ddCfg.Options[1] or "")
-            ddCfg.Callback = ddCfg.Callback or function() end
-            ddCfg.Flag     = ddCfg.Flag     or nil
-            ddCfg.Save     = ddCfg.Save     ~= false
-            ddCfg.Tooltip  = ddCfg.Tooltip  or nil
-
-            local api = {Options = ddCfg.Options, Value = ddCfg.Default, Type = "Dropdown"}
-            local open = false
-            local filtered = {unpack(ddCfg.Options)}
-
-            local holder = buildElementFrame({Height = 36, Parent = content})
-
-            local nameLabel = New("TextLabel", {
-                Text             = ddCfg.Name,
-                TextColor3       = theme.Text,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 13,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(0.5, -20, 1, 0),
-                Position         = UDim2.new(0, 14, 0, 0),
-                Parent           = holder,
-            })
-
-            local valueLabel = New("TextLabel", {
-                Text             = tostring(ddCfg.Default),
-                TextColor3       = theme.TextDim,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 12,
-                TextXAlignment   = Enum.TextXAlignment.Right,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(0.5, -40, 1, 0),
-                Position         = UDim2.new(0.5, 0, 0, 0),
-                Parent           = holder,
-            })
-
-            local chevron = New("ImageLabel", {
-                Image            = ICONS.arrow,
-                ImageColor3      = theme.TextDim,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(0, 14, 0, 14),
-                Position         = UDim2.new(1, -28, 0.5, -7),
-                Parent           = holder,
-            })
-
-            local clickArea = New("TextButton", {
-                Text             = "",
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 1, 0),
-                AutoButtonColor  = false,
-                Parent           = holder,
-            })
-
-            local panel = New("Frame", {
-                BackgroundColor3 = theme.SurfaceAlt,
-                Size             = UDim2.new(1, 0, 0, 0),
-                Position         = UDim2.new(0, 0, 0, 40),
-                ClipsDescendants = true,
-                Visible          = false,
-                Parent           = holder,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-                New("UIStroke", {Color = theme.Border, Thickness = 1}),
-            })
-            AddTheme(panel, "SurfaceAlt")
-
-            local searchBox
-            if #ddCfg.Options > 5 then
-                searchBox = New("TextBox", {
-                    Text             = "",
-                    PlaceholderText  = "Search...",
-                    TextColor3       = theme.Text,
-                    PlaceholderColor3 = theme.TextDim,
-                    BackgroundColor3 = theme.Surface,
-                    BorderSizePixel  = 0,
-                    Font             = Enum.Font.GothamMedium,
-                    TextSize         = 12,
-                    TextXAlignment   = Enum.TextXAlignment.Left,
-                    Size             = UDim2.new(1, -12, 0, 24),
-                    Position         = UDim2.new(0, 6, 0, 6),
-                    ClearTextOnFocus = false,
-                    Parent           = panel,
+            
+            if btnConfig.Description then
+                Create("TextLabel", {
+                    Text = btnConfig.Description,
+                    Font = Enum.Font.Gotham,
+                    TextSize = 12,
+                    TextColor3 = Theme.TextDim,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, -20, 0, 16),
+                    Position = UDim2.new(0, 15, 0, 32),
+                    Parent = Card
                 })
-                AddCorner(searchBox, 6)
-                AddPadding(searchBox, 0, 0, 8, 8)
             end
 
-            local optionScroll = New("ScrollingFrame", {
+            local ClickArea = Create("TextButton", {Text="", BackgroundTransparency=1, Size=UDim2.new(1,0,1,0), Parent=Card})
+            ClickArea.MouseButton1Click:Connect(function()
+                Tween(Card, TweenInfoFast, {BackgroundColor3 = Theme.Accent})
+                task.wait(0.1)
+                Tween(Card, TweenInfoFast, {BackgroundColor3 = Theme.Surface})
+                task.spawn(function() btnConfig.Callback() end)
+            end)
+        end
+
+        function TabAPI:AddToggle(togConfig)
+            togConfig = togConfig or {}
+            local state = togConfig.Default or false
+            local Card = CreateCard(60)
+            
+            Create("TextLabel", {
+                Text = togConfig.Name or "Toggle",
+                Font = Enum.Font.GothamBold,
+                TextSize = 14,
+                TextColor3 = Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
                 BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 0, 0),
-                Position         = UDim2.new(0, 0, 0, searchBox and 34 or 4),
-                ScrollBarThickness = 3,
-                ScrollBarImageColor3 = theme.Divider,
-                CanvasSize       = UDim2.new(0, 0, 0, 0),
-                Parent           = panel,
-            }, {
-                New("UIListLayout", {
-                    Padding            = UDim.new(0, 2),
-                    SortOrder          = Enum.SortOrder.LayoutOrder,
-                }),
-                New("UIPadding", {PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4)}),
+                Size = UDim2.new(1, -70, 0, 20),
+                Position = UDim2.new(0, 15, 0, 10),
+                Parent = Card
             })
+            
+            if togConfig.Description then
+                Create("TextLabel", {
+                    Text = togConfig.Description,
+                    Font = Enum.Font.Gotham,
+                    TextSize = 12,
+                    TextColor3 = Theme.TextDim,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, -70, 0, 16),
+                    Position = UDim2.new(0, 15, 0, 32),
+                    Parent = Card
+                })
+            end
+
+            local ToggleBg = Create("Frame", {
+                Size = UDim2.new(0, 36, 0, 20),
+                Position = UDim2.new(1, -51, 0.5, -10),
+                BackgroundColor3 = state and Theme.Accent or Theme.Border,
+                Parent = Card
+            })
+            AddCorner(ToggleBg, 10)
+
+            local ToggleDot = Create("Frame", {
+                Size = UDim2.new(0, 16, 0, 16),
+                Position = state and UDim2.new(0, 18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8),
+                BackgroundColor3 = Color3.new(1,1,1),
+                Parent = ToggleBg
+            })
+            AddCorner(ToggleDot, 10)
+
+            local ClickArea = Create("TextButton", {Text="", BackgroundTransparency=1, Size=UDim2.new(1,0,1,0), Parent=Card})
+            
+            local function Update(val)
+                state = val
+                Tween(ToggleBg, TweenInfoBounce, {BackgroundColor3 = state and Theme.Accent or Theme.Border})
+                Tween(ToggleDot, TweenInfoBounce, {Position = state and UDim2.new(0, 18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8)})
+                task.spawn(function() if togConfig.Callback then togConfig.Callback(state) end end)
+            end
+
+            ClickArea.MouseButton1Click:Connect(function() Update(not state) end)
+            return {Set = Update, Get = function() return state end}
+        end
+
+        function TabAPI:AddSlider(sliConfig)
+            sliConfig = sliConfig or {}
+            local val = sliConfig.Default or 50
+            local Card = CreateCard(70)
+            
+            Create("TextLabel", {
+                Text = sliConfig.Name or "Slider",
+                Font = Enum.Font.GothamBold,
+                TextSize = 14,
+                TextColor3 = Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, -70, 0, 20),
+                Position = UDim2.new(0, 15, 0, 10),
+                Parent = Card
+            })
+            
+            local ValLabel = Create("TextLabel", {
+                Text = tostring(val),
+                Font = Enum.Font.GothamBold,
+                TextSize = 13,
+                TextColor3 = Theme.Accent,
+                TextXAlignment = Enum.TextXAlignment.Right,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(0, 50, 0, 20),
+                Position = UDim2.new(1, -65, 0, 10),
+                Parent = Card
+            })
+
+            local BarBg = Create("Frame", {
+                Size = UDim2.new(1, -30, 0, 6),
+                Position = UDim2.new(0, 15, 0, 45),
+                BackgroundColor3 = Theme.Border,
+                Parent = Card
+            })
+            AddCorner(BarBg, 5)
+
+            local BarFill = Create("Frame", {
+                Size = UDim2.new((val - sliConfig.Min) / (sliConfig.Max - sliConfig.Min), 0, 1, 0),
+                BackgroundColor3 = Theme.Accent,
+                Parent = BarBg
+            })
+            AddCorner(BarFill, 5)
+
+            local Dragging = false
+            
+            local function Update(input)
+                local percent = math.clamp((input.Position.X - BarBg.AbsolutePosition.X) / BarBg.AbsoluteSize.X, 0, 1)
+                val = math.floor((sliConfig.Min + (sliConfig.Max - sliConfig.Min) * percent) / sliConfig.Increment + 0.5) * sliConfig.Increment
+                Tween(BarFill, TweenInfoFast, {Size = UDim2.new(percent, 0, 1, 0)})
+                ValLabel.Text = tostring(val)
+                if sliConfig.Callback then sliConfig.Callback(val) end
+            end
+
+            BarBg.InputBegan:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                    Dragging = true
+                    Update(input)
+                end
+            end)
+            UserInputService.InputEnded:Connect(function(input)
+                if input.UserInputType == Enum.UserInputType.MouseButton1 then Dragging = false end
+            end)
+            UserInputService.InputChanged:Connect(function(input)
+                if Dragging and input.UserInputType == Enum.UserInputType.MouseMovement then Update(input) end
+            end)
+        end
+
+        function TabAPI:AddTextbox(txtConfig)
+            txtConfig = txtConfig or {}
+            local Card = CreateCard(60)
+            
+            Create("TextLabel", {
+                Text = txtConfig.Name or "Textbox",
+                Font = Enum.Font.GothamBold,
+                TextSize = 14,
+                TextColor3 = Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, -70, 0, 20),
+                Position = UDim2.new(0, 15, 0, 10),
+                Parent = Card
+            })
+            
+            local Input = Create("TextBox", {
+                Text = "",
+                PlaceholderText = "Type here...",
+                Font = Enum.Font.Gotham,
+                TextSize = 12,
+                TextColor3 = Theme.Text,
+                PlaceholderColor3 = Theme.TextDim,
+                BackgroundColor3 = Theme.Main,
+                BackgroundTransparency = 0.5,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                Size = UDim2.new(0, 120, 0, 28),
+                Position = UDim2.new(1, -135, 0.5, -14),
+                Parent = Card
+            })
+            AddCorner(Input, 6)
+            AddStroke(Input, Theme.Border, 1)
+            Create("UIPadding", {PaddingLeft = UDim.new(0, 8), Parent = Input})
+
+            Input.FocusLost:Connect(function()
+                if txtConfig.Callback then txtConfig.Callback(Input.Text) end
+            end)
+        end
+
+        function TabAPI:AddKeybind(keyConfig)
+            keyConfig = keyConfig or {}
+            local key = keyConfig.Default or Enum.KeyCode.Unknown
+            local Card = CreateCard(60)
+            
+            Create("TextLabel", {
+                Text = keyConfig.Name or "Keybind",
+                Font = Enum.Font.GothamBold,
+                TextSize = 14,
+                TextColor3 = Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, -70, 0, 20),
+                Position = UDim2.new(0, 15, 0, 10),
+                Parent = Card
+            })
+            
+            local KeyBtn = Create("TextButton", {
+                Text = key.Name,
+                Font = Enum.Font.GothamBold,
+                TextSize = 12,
+                TextColor3 = Theme.Text,
+                BackgroundColor3 = Theme.Main,
+                BackgroundTransparency = 0.5,
+                Size = UDim2.new(0, 60, 0, 26),
+                Position = UDim2.new(1, -75, 0.5, -13),
+                Parent = Card
+            })
+            AddCorner(KeyBtn, 6)
+            AddStroke(KeyBtn, Theme.Border, 1)
+
+            local listening = false
+            KeyBtn.MouseButton1Click:Connect(function()
+                listening = true
+                KeyBtn.Text = "..."
+                KeyBtn.TextColor3 = Theme.Accent
+            end)
+
+            UserInputService.InputBegan:Connect(function(input)
+                if listening then
+                    if input.KeyCode ~= Enum.KeyCode.Unknown then
+                        key = input.KeyCode
+                        KeyBtn.Text = key.Name
+                        KeyBtn.TextColor3 = Theme.Text
+                        listening = false
+                    end
+                elseif input.KeyCode == key then
+                    if keyConfig.Callback then task.spawn(function() keyConfig.Callback() end) end
+                end
+            end)
+        end
+
+        function TabAPI:AddDropdown(ddConfig)
+            ddConfig = ddConfig or {}
+            local Card = CreateCard(60)
+            
+            Create("TextLabel", {
+                Text = ddConfig.Name or "Dropdown",
+                Font = Enum.Font.GothamBold,
+                TextSize = 14,
+                TextColor3 = Theme.Text,
+                TextXAlignment = Enum.TextXAlignment.Left,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, -70, 0, 20),
+                Position = UDim2.new(0, 15, 0, 10),
+                Parent = Card
+            })
+
+            local currentVal = ddConfig.Default or (ddConfig.Options and ddConfig.Options[1]) or "..."
+            local Open = false
+
+            local SelectBtn = Create("TextButton", {
+                Text = currentVal,
+                Font = Enum.Font.Gotham,
+                TextSize = 12,
+                TextColor3 = Theme.TextDim,
+                BackgroundColor3 = Theme.Main,
+                BackgroundTransparency = 0.5,
+                Size = UDim2.new(0, 120, 0, 28),
+                Position = UDim2.new(1, -135, 0.5, -14),
+                Parent = Card
+            })
+            AddCorner(SelectBtn, 6)
+            AddStroke(SelectBtn, Theme.Border, 1)
+
+            local List = Create("Frame", {
+                Size = UDim2.new(0, 120, 0, 0),
+                Position = UDim2.new(1, -135, 1, 5),
+                BackgroundColor3 = Theme.Surface,
+                ClipsDescendants = true,
+                Visible = false,
+                ZIndex = 10,
+                Parent = Card
+            })
+            AddCorner(List, 6)
+            AddStroke(List, Theme.Border, 1)
+            Create("UIListLayout", {Padding = UDim.new(0, 2), Parent = List})
+            Create("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), Parent = List})
 
             local function Rebuild()
-                for _, child in ipairs(optionScroll:GetChildren()) do
+                for _, child in ipairs(List:GetChildren()) do
                     if child:IsA("TextButton") then child:Destroy() end
                 end
-
-                local count = 0
-                for _, opt in ipairs(filtered) do
-                    count += 1
-                    local item = New("TextButton", {
-                        Text             = "",
-                        BackgroundColor3 = theme.Surface,
-                        BackgroundTransparency = opt == api.Value and 0 or 1,
-                        BorderSizePixel  = 0,
-                        Size             = UDim2.new(1, 0, 0, 26),
-                        LayoutOrder      = count,
-                        AutoButtonColor  = false,
-                        Parent           = optionScroll,
-                    }, {
-                        New("UICorner", {CornerRadius = UDim.new(0, 6)}),
-                    })
-                    New("TextLabel", {
-                        Text             = opt,
-                        TextColor3       = opt == api.Value and theme.Accent or theme.Text,
-                        Font             = Enum.Font.GothamMedium,
-                        TextSize         = 12,
-                        TextXAlignment   = Enum.TextXAlignment.Left,
+                for _, opt in ipairs(ddConfig.Options) do
+                    local optBtn = Create("TextButton", {
+                        Text = opt,
+                        Font = Enum.Font.Gotham,
+                        TextSize = 12,
+                        TextColor3 = Theme.Text,
                         BackgroundTransparency = 1,
-                        Size             = UDim2.new(1, -12, 1, 0),
-                        Position         = UDim2.new(0, 8, 0, 0),
-                        Parent           = item,
+                        Size = UDim2.new(1, 0, 0, 24),
+                        Parent = List
                     })
-                    Connect(item.MouseEnter, function()
-                        if opt ~= api.Value then
-                            Tween(item, T_Fast, {BackgroundTransparency = 0.7})
-                        end
-                    end)
-                    Connect(item.MouseLeave, function()
-                        if opt ~= api.Value then
-                            Tween(item, T_Fast, {BackgroundTransparency = 1})
-                        end
-                    end)
-                    Connect(item.MouseButton1Click, function()
-                        api:Set(opt)
-                        api:Toggle(false)
-                        if CactusLib.SaveEnabled then SaveCfg() end
+                    optBtn.MouseEnter:Connect(function() Tween(optBtn, TweenInfoFast, {BackgroundTransparency = 0.8}) end)
+                    optBtn.MouseLeave:Connect(function() Tween(optBtn, TweenInfoFast, {BackgroundTransparency = 1}) end)
+                    optBtn.MouseButton1Click:Connect(function()
+                        currentVal = opt
+                        SelectBtn.Text = currentVal
+                        Open = false
+                        Tween(List, TweenInfoFast, {Size = UDim2.new(0, 120, 0, 0)})
+                        task.wait(0.2)
+                        List.Visible = false
+                        if ddConfig.Callback then task.spawn(function() ddConfig.Callback(currentVal) end) end
                     end)
                 end
-                local layout = optionScroll:FindFirstChildOfClass("UIListLayout")
-                optionScroll.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 8)
             end
-
-            if searchBox then
-                Connect(searchBox:GetPropertyChangedSignal("Text"), function()
-                    local txt = string.lower(searchBox.Text)
-                    filtered = {}
-                    for _, opt in ipairs(ddCfg.Options) do
-                        if txt == "" or string.find(string.lower(opt), txt, 1, true) then
-                            filtered[#filtered+1] = opt
-                        end
-                    end
-                    Rebuild()
-                end)
-            end
-
-            function api:Set(v)
-                api.Value = v
-                valueLabel.Text = tostring(v)
-                task.spawn(function() ddCfg.Callback(v) end)
-                Rebuild()
-            end
-
-            function api:Refresh(newOptions)
-                ddCfg.Options = newOptions
-                filtered = {unpack(newOptions)}
-                Rebuild()
-            end
-
-            function api:Toggle(state)
-                open = state
-                if open then
-                    panel.Visible = true
-                    local count = #filtered
-                    local h = math.min(count * 28, 180) + (searchBox and 34 or 4)
-                    Tween(panel, T_Normal, {Size = UDim2.new(1, 0, 0, h)})
-                    Tween(chevron, T_Normal, {Rotation = 180})
-                else
-                    Tween(panel, T_Normal, {Size = UDim2.new(1, 0, 0, 0)})
-                    Tween(chevron, T_Normal, {Rotation = 0})
-                    task.delay(0.26, function() panel.Visible = false end)
-                end
-            end
-
-            Connect(clickArea.MouseButton1Click, function()
-                api:Toggle(not open)
-            end)
-
             Rebuild()
-            if ddCfg.Tooltip then AddTooltip(holder, ddCfg.Tooltip) end
-            if ddCfg.Flag then
-                api.Flag = ddCfg.Flag
-                api.Save = ddCfg.Save
-                CactusLib.Flags[ddCfg.Flag] = api
-            end
-            return api
-        end
 
-        -- ---------- KEYBIND ----------
-        function tabApi:AddKeybind(kbCfg)
-            kbCfg = kbCfg or {}
-            kbCfg.Name     = kbCfg.Name     or "Keybind"
-            kbCfg.Default  = kbCfg.Default  or Enum.KeyCode.Unknown
-            kbCfg.Callback = kbCfg.Callback or function() end
-            kbCfg.Flag     = kbCfg.Flag     or nil
-            kbCfg.Save     = kbCfg.Save     ~= false
-            kbCfg.Hold     = kbCfg.Hold     or false
-
-            local current = kbCfg.Default
-            local binding = false
-            local holding = false
-
-            local holder = buildElementFrame({Height = 36, Parent = content})
-
-            New("TextLabel", {
-                Text             = kbCfg.Name,
-                TextColor3       = theme.Text,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 13,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, -70, 1, 0),
-                Position         = UDim2.new(0, 14, 0, 0),
-                Parent           = holder,
-            })
-
-            local keyBadge = New("Frame", {
-                BackgroundColor3 = theme.SurfaceAlt,
-                BorderSizePixel  = 0,
-                Size             = UDim2.new(0, 56, 0, 22),
-                Position         = UDim2.new(1, -70, 0.5, -11),
-                Parent           = holder,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(0, 6)}),
-                New("UIStroke", {Color = theme.Border, Thickness = 1}),
-            })
-            AddTheme(keyBadge, "SurfaceAlt")
-
-            local keyText = New("TextLabel", {
-                Text             = current.Name,
-                TextColor3       = theme.Text,
-                Font             = Enum.Font.GothamBold,
-                TextSize         = 11,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 1, 0),
-                Parent           = keyBadge,
-            })
-
-            local clickArea = New("TextButton", {
-                Text             = "",
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 1, 0),
-                AutoButtonColor  = false,
-                Parent           = holder,
-            })
-
-            local api = {}
-            function api:Get() return current end
-            function api:Set(key)
-                current = key
-                binding = false
-                keyText.Text = key.Name or tostring(key)
-                Tween(keyBadge, T_Fast, {BackgroundColor3 = theme.SurfaceAlt})
-                if CactusLib.SaveEnabled then SaveCfg() end
-            end
-
-            Connect(clickArea.MouseButton1Click, function()
-                binding = true
-                keyText.Text = "..."
-                Tween(keyBadge, T_Fast, {BackgroundColor3 = theme.Accent})
-                keyText.TextColor3 = theme.Background
-            end)
-
-            Connect(UserInput.InputBegan, function(input)
-                if UserInput:GetFocusedTextBox() then return end
-
-                if binding then
-                    local blacklist = {
-                        [Enum.KeyCode.W] = true, [Enum.KeyCode.A] = true,
-                        [Enum.KeyCode.S] = true, [Enum.KeyCode.D] = true,
-                        [Enum.KeyCode.Escape] = true, [Enum.KeyCode.Tab] = true,
-                        [Enum.KeyCode.Backspace] = true,
-                    }
-                    if input.KeyCode ~= Enum.KeyCode.Unknown and not blacklist[input.KeyCode] then
-                        api:Set(input.KeyCode)
-                        keyText.TextColor3 = theme.Text
-                        return
-                    end
-                end
-
-                if not binding and input.KeyCode == current then
-                    if kbCfg.Hold then
-                        if not holding then
-                            holding = true
-                            task.spawn(function() kbCfg.Callback(true) end)
-                        end
-                    else
-                        task.spawn(function() kbCfg.Callback() end)
-                    end
-                end
-            end)
-
-            Connect(UserInput.InputEnded, function(input)
-                if input.KeyCode == current and kbCfg.Hold and holding then
-                    holding = false
-                    task.spawn(function() kbCfg.Callback(false) end)
-                end
-            end)
-
-            if kbCfg.Flag then
-                api.Flag = kbCfg.Flag
-                api.Save = kbCfg.Save
-                CactusLib.Flags[kbCfg.Flag] = api
-            end
-            return api
-        end
-
-        -- ---------- TEXTBOX ----------
-        function tabApi:AddTextbox(txCfg)
-            txCfg = txCfg or {}
-            txCfg.Name     = txCfg.Name     or "Textbox"
-            txCfg.Default  = txCfg.Default  or ""
-            txCfg.Callback = txCfg.Callback or function() end
-            txCfg.ClearOnFocus = txCfg.ClearOnFocus or false
-
-            local holder = buildElementFrame({Height = 36, Parent = content})
-
-            New("TextLabel", {
-                Text             = txCfg.Name,
-                TextColor3       = theme.Text,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 13,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, -150, 1, 0),
-                Position         = UDim2.new(0, 14, 0, 0),
-                Parent           = holder,
-            })
-
-            local inputFrame = New("Frame", {
-                BackgroundColor3 = theme.SurfaceAlt,
-                BorderSizePixel  = 0,
-                Size             = UDim2.new(0, 120, 0, 24),
-                Position         = UDim2.new(1, -134, 0.5, -12),
-                Parent           = holder,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(0, 6)}),
-                New("UIStroke", {Color = theme.Border, Thickness = 1}),
-            })
-
-            local input = New("TextBox", {
-                Text             = txCfg.Default,
-                PlaceholderText  = "Type...",
-                TextColor3       = theme.Text,
-                PlaceholderColor3 = theme.TextDim,
-                BackgroundTransparency = 1,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 12,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                ClearTextOnFocus = txCfg.ClearOnFocus,
-                Size             = UDim2.new(1, -12, 1, 0),
-                Position         = UDim2.new(0, 6, 0, 0),
-                Parent           = inputFrame,
-            })
-
-            Connect(input.FocusLost, function()
-                task.spawn(function() txCfg.Callback(input.Text) end)
-            end)
-
-            return {
-                Get = function() return input.Text end,
-                Set = function(_, v) input.Text = tostring(v) end,
-            }
-        end
-
-        -- ---------- COLORPICKER ----------
-        function tabApi:AddColorpicker(cpCfg)
-            cpCfg = cpCfg or {}
-            cpCfg.Name     = cpCfg.Name     or "Colorpicker"
-            cpCfg.Default  = cpCfg.Default  or Color3.fromRGB(255, 255, 255)
-            cpCfg.Callback = cpCfg.Callback or function() end
-            cpCfg.Flag     = cpCfg.Flag     or nil
-            cpCfg.Save     = cpCfg.Save     ~= false
-
-            local api = {Type = "Colorpicker", Value = cpCfg.Default}
-            local open = false
-
-            local holder = buildElementFrame({Height = 36, Parent = content})
-
-            New("TextLabel", {
-                Text             = cpCfg.Name,
-                TextColor3       = theme.Text,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 13,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, -70, 1, 0),
-                Position         = UDim2.new(0, 14, 0, 0),
-                Parent           = holder,
-            })
-
-            local swatch = New("Frame", {
-                BackgroundColor3 = cpCfg.Default,
-                Size             = UDim2.new(0, 28, 0, 22),
-                Position         = UDim2.new(1, -42, 0.5, -11),
-                BorderSizePixel  = 0,
-                Parent           = holder,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(0, 6)}),
-                New("UIStroke", {Color = theme.Border, Thickness = 1}),
-            })
-
-            local clickArea = New("TextButton", {
-                Text             = "",
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 1, 0),
-                AutoButtonColor  = false,
-                Parent           = holder,
-            })
-
-            local expand = New("Frame", {
-                BackgroundColor3 = theme.SurfaceAlt,
-                Size             = UDim2.new(1, 0, 0, 0),
-                Position         = UDim2.new(0, 0, 0, 38),
-                ClipsDescendants = true,
-                Visible          = false,
-                Parent           = holder,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-                New("UIStroke", {Color = theme.Border, Thickness = 1}),
-            })
-            AddTheme(expand, "SurfaceAlt")
-
-            -- hex box
-            local hexBox = New("TextBox", {
-                Text             = "",
-                PlaceholderText  = "#FFFFFF",
-                TextColor3       = theme.Text,
-                PlaceholderColor3 = theme.TextDim,
-                BackgroundColor3 = theme.Surface,
-                BorderSizePixel  = 0,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 12,
-                TextXAlignment   = Enum.TextXAlignment.Center,
-                Size             = UDim2.new(1, -12, 0, 22),
-                Position         = UDim2.new(0, 6, 0, 6),
-                ClearTextOnFocus = false,
-                Parent           = expand,
-            })
-            AddCorner(hexBox, 6)
-
-            -- sv pad
-            local pad = New("Frame", {
-                BackgroundColor3 = Color3.fromHSV(0, 1, 1),
-                Size             = UDim2.new(1, -12, 0, 90),
-                Position         = UDim2.new(0, 6, 0, 34),
-                ClipsDescendants = true,
-                Parent           = expand,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(0, 6)}),
-            })
-
-            New("ImageLabel", { -- white gradient (saturation left)
-                Image       = "rbxassetid://4155801252",
-                BackgroundTransparency = 1,
-                Size        = UDim2.new(1, 0, 1, 0),
-                Parent      = pad,
-            })
-            New("Frame", { -- black gradient (value down)
-                BackgroundColor3 = Color3.new(0, 0, 0),
-                BorderSizePixel  = 0,
-                Size             = UDim2.new(1, 0, 1, 0),
-                BackgroundTransparency = 0,
-                Parent           = pad,
-                -- use UIGradient overlay
-            })
-            local darkGrad = New("UIGradient", {
-                Rotation     = 90,
-                Transparency = NumberSequence.new({
-                    NumberSequenceKeypoint.new(0, 1),
-                    NumberSequenceKeypoint.new(1, 0),
-                }),
-                Parent       = pad:FindFirstChildWhichIsA("Frame"),
-            })
-
-            local svKnob = New("Frame", {
-                BackgroundColor3 = Color3.new(1, 1, 1),
-                Size             = UDim2.new(0, 10, 0, 10),
-                AnchorPoint      = Vector2.new(0.5, 0.5),
-                Position         = UDim2.new(1, 0, 0, 0),
-                BorderSizePixel  = 0,
-                Parent           = pad,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-                New("UIStroke", {Color = Color3.new(0, 0, 0), Thickness = 2}),
-            })
-
-            -- hue bar
-            local hueBar = New("Frame", {
-                BackgroundColor3 = Color3.new(1, 1, 1),
-                Size             = UDim2.new(1, -12, 0, 12),
-                Position         = UDim2.new(0, 6, 0, 130),
-                Parent           = expand,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-                New("UIGradient", {
-                    Color = ColorSequence.new({
-                        ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
-                        ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
-                        ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
-                        ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 255)),
-                        ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 0, 255)),
-                        ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
-                        ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 0)),
-                    }),
-                }),
-            })
-
-            local hueKnob = New("Frame", {
-                BackgroundColor3 = Color3.new(1, 1, 1),
-                Size             = UDim2.new(0, 8, 0, 16),
-                AnchorPoint      = Vector2.new(0.5, 0.5),
-                Position         = UDim2.new(0, 0, 0.5, 0),
-                BorderSizePixel  = 0,
-                Parent           = hueBar,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-                New("UIStroke", {Color = Color3.new(0, 0, 0), Thickness = 2}),
-            })
-
-            local h, s, v = cpCfg.Default:ToHSV()
-
-            local function UpdateFromHSV(call)
-                local color = Color3.fromHSV(h, s, v)
-                api.Value = color
-                swatch.BackgroundColor3 = color
-                pad.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
-                hueKnob.Position = UDim2.new(h, 0, 0.5, 0)
-                svKnob.Position = UDim2.new(s, 0, 1 - v, 0)
-                hexBox.Text = string.format("#%02X%02X%02X",
-                    math.floor(color.R * 255 + 0.5),
-                    math.floor(color.G * 255 + 0.5),
-                    math.floor(color.B * 255 + 0.5))
-                if call ~= false then task.spawn(function() cpCfg.Callback(color) end) end
-            end
-
-            function api:Set(value)
-                if typeof(value) == "table" then
-                    value = Color3.fromRGB(value.R or value.r or 255,
-                                          value.G or value.g or 255,
-                                          value.B or value.b or 255)
-                end
-                h, s, v = value:ToHSV()
-                UpdateFromHSV(false)
-            end
-            function api:Get() return api.Value end
-
-            Connect(hexBox.FocusLost, function()
-                local txt = hexBox.Text:gsub("#", "")
-                if #txt == 6 then
-                    local r = tonumber(txt:sub(1, 2), 16)
-                    local g = tonumber(txt:sub(3, 4), 16)
-                    local b = tonumber(txt:sub(5, 6), 16)
-                    if r and g and b then
-                        local c = Color3.fromRGB(r, g, b)
-                        h, s, v = c:ToHSV()
-                        UpdateFromHSV(true)
-                    end
-                end
-            end)
-
-            local draggingPad = false
-            Connect(pad.InputBegan, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    draggingPad = true
-                    local relX = math.clamp((input.Position.X - pad.AbsolutePosition.X) / pad.AbsoluteSize.X, 0, 1)
-                    local relY = math.clamp((input.Position.Y - pad.AbsolutePosition.Y) / pad.AbsoluteSize.Y, 0, 1)
-                    s = relX
-                    v = 1 - relY
-                    UpdateFromHSV(true)
-                end
-            end)
-            Connect(UserInput.InputEnded, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    if draggingPad then
-                        draggingPad = false
-                        if CactusLib.SaveEnabled then SaveCfg() end
-                    end
-                end
-            end)
-            Connect(UserInput.InputChanged, function(input)
-                if draggingPad and input.UserInputType == Enum.UserInputType.MouseMovement then
-                    local relX = math.clamp((input.Position.X - pad.AbsolutePosition.X) / pad.AbsoluteSize.X, 0, 1)
-                    local relY = math.clamp((input.Position.Y - pad.AbsolutePosition.Y) / pad.AbsoluteSize.Y, 0, 1)
-                    s = relX
-                    v = 1 - relY
-                    UpdateFromHSV(true)
-                end
-            end)
-
-            local draggingHue = false
-            Connect(hueBar.InputBegan, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    draggingHue = true
-                    h = math.clamp((input.Position.X - hueBar.AbsolutePosition.X) / hueBar.AbsoluteSize.X, 0, 1)
-                    UpdateFromHSV(true)
-                end
-            end)
-            Connect(UserInput.InputEnded, function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    if draggingHue then
-                        draggingHue = false
-                        if CactusLib.SaveEnabled then SaveCfg() end
-                    end
-                end
-            end)
-            Connect(UserInput.InputChanged, function(input)
-                if draggingHue and input.UserInputType == Enum.UserInputType.MouseMovement then
-                    h = math.clamp((input.Position.X - hueBar.AbsolutePosition.X) / hueBar.AbsoluteSize.X, 0, 1)
-                    UpdateFromHSV(true)
-                end
-            end)
-
-            Connect(clickArea.MouseButton1Click, function()
-                open = not open
-                if open then
-                    expand.Visible = true
-                    Tween(holder, T_Normal, {Size = UDim2.new(1, 0, 0, 200)})
-                    Tween(expand, T_Normal, {Size = UDim2.new(1, 0, 0, 152)})
+            SelectBtn.MouseButton1Click:Connect(function()
+                Open = not Open
+                if Open then
+                    List.Visible = true
+                    Tween(List, TweenInfoFast, {Size = UDim2.new(0, 120, 0, math.min(#ddConfig.Options * 26 + 8, 150))})
                 else
-                    Tween(holder, T_Normal, {Size = UDim2.new(1, 0, 0, 36)})
-                    Tween(expand, T_Normal, {Size = UDim2.new(1, 0, 0, 0)})
-                    task.delay(0.26, function() expand.Visible = false end)
+                    Tween(List, TweenInfoFast, {Size = UDim2.new(0, 120, 0, 0)})
+                    task.wait(0.2)
+                    List.Visible = false
                 end
             end)
-
-            UpdateFromHSV(false)
-            if cpCfg.Flag then
-                api.Flag = cpCfg.Flag
-                api.Save = cpCfg.Save
-                CactusLib.Flags[cpCfg.Flag] = api
-            end
-            return api
         end
 
-        -- ---------- LABEL ----------
-        function tabApi:AddLabel(labelCfg)
-            labelCfg = labelCfg or {}
-            labelCfg.Text = labelCfg.Text or "Label"
-
-            local holder = New("Frame", {
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 0, 22),
-                Parent           = content,
-            })
-
-            local lbl = New("TextLabel", {
-                Text             = labelCfg.Text,
-                TextColor3       = theme.Text,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 13,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 1, 0),
-                Position         = UDim2.new(0, 6, 0, 0),
-                Parent           = holder,
-            })
-
-            return {
-                Set = function(_, v) lbl.Text = v end,
-                Get = function() return lbl.Text end,
-            }
+        if not self.ActiveTab then
+            self.ActiveTab = TabBtn
+            TabBtn:GetPropertyChangedSignal("Parent"):Wait() -- Small delay to ensure UI is loaded
+            task.wait(0.1)
+            TabBtn.MouseButton1Click:Fire()
         end
 
-        -- ---------- PARAGRAPH ----------
-        function tabApi:AddParagraph(parCfg)
-            parCfg = parCfg or {}
-            parCfg.Title = parCfg.Title or "Paragraph"
-            parCfg.Body  = parCfg.Body  or ""
-
-            local holder = New("Frame", {
-                BackgroundColor3 = theme.Surface,
-                Size             = UDim2.new(1, 0, 0, 44),
-                Parent           = content,
-            }, {
-                New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-                New("UIStroke", {Color = theme.Border, Thickness = 1, Transparency = 0.5}),
-            })
-            AddTheme(holder, "Surface")
-
-            New("TextLabel", {
-                Text             = parCfg.Title,
-                TextColor3       = theme.Text,
-                Font             = Enum.Font.GothamBold,
-                TextSize         = 13,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, -20, 0, 16),
-                Position         = UDim2.new(0, 12, 0, 8),
-                Parent           = holder,
-            })
-
-            local body = New("TextLabel", {
-                Text             = parCfg.Body,
-                TextColor3       = theme.TextDim,
-                Font             = Enum.Font.GothamMedium,
-                TextSize         = 12,
-                TextWrapped      = true,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, -20, 0, 0),
-                AutomaticSize    = Enum.AutomaticSize.Y,
-                Position         = UDim2.new(0, 12, 0, 26),
-                Parent           = holder,
-            })
-
-            Connect(body:GetPropertyChangedSignal("TextBounds"), function()
-                Tween(holder, T_Fast, {Size = UDim2.new(1, 0, 0, body.TextBounds.Y + 36)})
-            end)
-
-            return {
-                Set = function(_, title, text)
-                    if title then holder:FindFirstChildWhichIsA("TextLabel").Text = title end
-                    if text then body.Text = text end
-                end,
-            }
-        end
-
-        -- ---------- DIVIDER ----------
-        function tabApi:AddDivider()
-            New("Frame", {
-                BackgroundColor3 = theme.Divider,
-                BorderSizePixel  = 0,
-                Size             = UDim2.new(1, 0, 0, 1),
-                Parent           = content,
-            })
-        end
-
-        -- ---------- SECTION ----------
-        function tabApi:AddSection(secCfg)
-            secCfg = secCfg or {}
-            secCfg.Name = secCfg.Name or "Section"
-
-            local header = New("Frame", {
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 0, 22),
-                Parent           = content,
-            })
-
-            New("TextLabel", {
-                Text             = secCfg.Name,
-                TextColor3       = theme.Accent,
-                Font             = Enum.Font.GothamBold,
-                TextSize         = 11,
-                TextXAlignment   = Enum.TextXAlignment.Left,
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 1, 0),
-                Position         = UDim2.new(0, 6, 0, 0),
-                Parent           = header,
-            })
-
-            -- inner container: same parent but elements go here
-            local inner = New("Frame", {
-                BackgroundTransparency = 1,
-                Size             = UDim2.new(1, 0, 0, 0),
-                AutomaticSize    = Enum.AutomaticSize.Y,
-                Parent           = content,
-            }, {
-                New("UIListLayout", {
-                    Padding            = UDim.new(0, 8),
-                    SortOrder          = Enum.SortOrder.LayoutOrder,
-                }),
-            })
-
-            local function RebuildSize()
-                local layout = inner:FindFirstChildOfClass("UIListLayout")
-                inner.Size = UDim2.new(1, 0, 0, layout.AbsoluteContentSize.Y)
-            end
-            Connect(inner:FindFirstChildOfClass("UIListLayout"):GetPropertyChangedSignal("AbsoluteContentSize"), RebuildSize)
-
-            local sectionApi = {}
-            for name, fn in pairs(tabApi) do
-                if name ~= "AddSection" and type(fn) == "function" then
-                    sectionApi[name] = function(_, cfg)
-                        cfg = cfg or {}
-                        cfg.Parent = inner
-                        return fn(tabApi, cfg)
-                    end
-                end
-            end
-
-            return sectionApi
-        end
-
-        return tabApi
+        return TabAPI
     end
 
-    --============================================================
-    -- INTRO & RETURN
-    --============================================================
-    if cfg.Intro then
-        PlayIntro({Icon = cfg.IntroIcon, Text = cfg.IntroText}, function()
-            win.Visible = true
-        end)
-    else
-        win.Visible = true
-    end
-
-    return CactusLib
+    return Cactus
 end
 
---============================================================
--- DESTROY
---============================================================
-function CactusLib:Destroy()
-    for _, c in ipairs(self.Connections) do
-        pcall(function() c:Disconnect() end)
-    end
-    self.Connections = {}
-    if Root then
-        Root:Destroy()
-    end
-end
-
-return CactusLib
+return Cactus
