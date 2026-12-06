@@ -1,16 +1,14 @@
---[[ CactusLib | v9.2 (Search + Resize + Smoothness Complete) ]]
+--[[ CactusLib | v9.3.0 (AddTab Fix + Full Smoothness) ]]
 
 local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local RunService = game:GetService("RunService")
-local Players = game:GetService("Players")
-local HttpService = game:GetService("HttpService")
-local Stats = game:GetService("Stats")
+local TweenService     = game:GetService("TweenService")
+local RunService       = game:GetService("RunService")
+local Players          = game:GetService("Players")
+local HttpService      = game:GetService("HttpService")
+local Stats            = game:GetService("Stats")
 local MarketplaceService = game:GetService("MarketplaceService")
-local TextService = game:GetService("TextService")
-local TeleportService = game:GetService("TeleportService")
-local LocalizationService = game:GetService("LocalizationService")
-local Lighting = game:GetService("Lighting")
+local TextService      = game:GetService("TextService")
+local Lighting         = game:GetService("Lighting")
 
 local CactusBlur = Instance.new("BlurEffect")
 CactusBlur.Name = "CactusLibBlur" CactusBlur.Size = 0 CactusBlur.Parent = Lighting
@@ -22,11 +20,11 @@ if type(env.CactusLibInstance) == "table" and type(env.CactusLibInstance.Destroy
 end
 
 local Cactus = {
-    Version = "9.2.0", Flags = {}, Windows = {}, Folder = "CactusLib", Profile = "default",
+    Version = "9.3.0", Flags = {}, Windows = {}, Folder = "CactusLib", Profile = "default",
     SaveConfig = false, Autosave = false, AutosaveDelay = 1.5,
     IsMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled,
     ShowLauncher = true, ShowResize = true, ShowSearch = true, ShowMinimize = true, ShowClose = true,
-    AutoShow = true, _keyCfg = nil, _keyVerified = false, KeyFile = false, KeyFileName = "key", AutoVerify = true, AdInterval = 600,
+    AutoShow = true, AdInterval = 600, Started = os.clock(),
 }
 env.CactusLibInstance = Cactus
 
@@ -34,20 +32,19 @@ local conns = {}
 local function keep(c) conns[#conns + 1] = c return c end
 
 local Themes = {
-    Midnight = {Bg=Color3.fromRGB(12,12,14), Surface=Color3.fromRGB(24,24,27), Elevated=Color3.fromRGB(36,36,40), Stroke=Color3.fromRGB(54,54,60), Text=Color3.fromRGB(240,240,245), Sub=Color3.fromRGB(140,140,150), Accent=Color3.fromRGB(110,140,255), Accent2=Color3.fromRGB(176,120,255), Header=Color3.fromRGB(18,18,20), Divider=Color3.fromRGB(40,40,45), WindowBg=Color3.fromRGB(12,12,14), ContentBg=Color3.fromRGB(18,18,20), Sidebar=Color3.fromRGB(20,20,22)},
-    MacOS = {Bg=Color3.fromRGB(242,243,248), Surface=Color3.fromRGB(255,255,255), Elevated=Color3.fromRGB(245,246,250), Stroke=Color3.fromRGB(210,214,222), Text=Color3.fromRGB(24,26,34), Sub=Color3.fromRGB(120,124,138), Accent=Color3.fromRGB(94,132,245), Accent2=Color3.fromRGB(140,170,255), Header=Color3.fromRGB(250,250,253), Divider=Color3.fromRGB(226,229,236), WindowBg=Color3.fromRGB(247,248,252), ContentBg=Color3.fromRGB(232,236,248), Sidebar=Color3.fromRGB(247,248,252)},
+    Midnight  = {Bg=Color3.fromRGB(12,12,14), Surface=Color3.fromRGB(24,24,27), Elevated=Color3.fromRGB(36,36,40), Stroke=Color3.fromRGB(54,54,60), Text=Color3.fromRGB(240,240,245), Sub=Color3.fromRGB(140,140,150), Accent=Color3.fromRGB(110,140,255), Accent2=Color3.fromRGB(176,120,255), Header=Color3.fromRGB(18,18,20), Divider=Color3.fromRGB(40,40,45), WindowBg=Color3.fromRGB(12,12,14), ContentBg=Color3.fromRGB(18,18,20), Sidebar=Color3.fromRGB(20,20,22)},
+    MacOS     = {Bg=Color3.fromRGB(242,243,248), Surface=Color3.fromRGB(255,255,255), Elevated=Color3.fromRGB(245,246,250), Stroke=Color3.fromRGB(210,214,222), Text=Color3.fromRGB(24,26,34), Sub=Color3.fromRGB(120,124,138), Accent=Color3.fromRGB(94,132,245), Accent2=Color3.fromRGB(140,170,255), Header=Color3.fromRGB(250,250,253), Divider=Color3.fromRGB(226,229,236), WindowBg=Color3.fromRGB(247,248,252), ContentBg=Color3.fromRGB(232,236,248), Sidebar=Color3.fromRGB(247,248,252)},
     MacOSDark = {Bg=Color3.fromRGB(28,28,30), Surface=Color3.fromRGB(42,42,45), Elevated=Color3.fromRGB(58,58,61), Stroke=Color3.fromRGB(72,72,76), Text=Color3.fromRGB(242,242,247), Sub=Color3.fromRGB(152,152,160), Accent=Color3.fromRGB(10,132,255), Accent2=Color3.fromRGB(94,168,255), Header=Color3.fromRGB(38,38,41), Divider=Color3.fromRGB(50,50,54), WindowBg=Color3.fromRGB(32,32,35), ContentBg=Color3.fromRGB(22,22,25), Sidebar=Color3.fromRGB(28,28,30)},
-    Cactus = {Bg=Color3.fromRGB(20,26,22), Surface=Color3.fromRGB(30,40,32), Elevated=Color3.fromRGB(42,56,44), Stroke=Color3.fromRGB(58,78,60), Text=Color3.fromRGB(243,248,241), Sub=Color3.fromRGB(151,173,153), Accent=Color3.fromRGB(88,200,120), Accent2=Color3.fromRGB(180,220,90), Header=Color3.fromRGB(26,34,28), Divider=Color3.fromRGB(44,60,46), WindowBg=Color3.fromRGB(22,30,24), ContentBg=Color3.fromRGB(14,20,16), Sidebar=Color3.fromRGB(20,26,22)},
-    Sakura = {Bg=Color3.fromRGB(30,20,26), Surface=Color3.fromRGB(44,30,40), Elevated=Color3.fromRGB(58,40,52), Stroke=Color3.fromRGB(88,60,78), Text=Color3.fromRGB(253,241,247), Sub=Color3.fromRGB(183,150,172), Accent=Color3.fromRGB(255,133,178), Accent2=Color3.fromRGB(255,186,206), Header=Color3.fromRGB(36,24,32), Divider=Color3.fromRGB(64,44,56), WindowBg=Color3.fromRGB(28,18,24), ContentBg=Color3.fromRGB(20,12,16), Sidebar=Color3.fromRGB(30,20,26)},
-    Ocean = {Bg=Color3.fromRGB(12,22,36), Surface=Color3.fromRGB(22,36,56), Elevated=Color3.fromRGB(32,50,76), Stroke=Color3.fromRGB(48,74,108), Text=Color3.fromRGB(228,241,252), Sub=Color3.fromRGB(133,161,190), Accent=Color3.fromRGB(56,200,232), Accent2=Color3.fromRGB(72,128,255), Header=Color3.fromRGB(16,28,46), Divider=Color3.fromRGB(30,48,72), WindowBg=Color3.fromRGB(12,22,36), ContentBg=Color3.fromRGB(8,14,24), Sidebar=Color3.fromRGB(12,22,36)},
-    Forest = {Bg=Color3.fromRGB(14,24,18), Surface=Color3.fromRGB(22,38,28), Elevated=Color3.fromRGB(32,54,42), Stroke=Color3.fromRGB(50,82,62), Text=Color3.fromRGB(235,247,239), Sub=Color3.fromRGB(138,167,149), Accent=Color3.fromRGB(88,220,140), Accent2=Color3.fromRGB(176,232,92), Header=Color3.fromRGB(18,30,22), Divider=Color3.fromRGB(30,50,38), WindowBg=Color3.fromRGB(14,24,18), ContentBg=Color3.fromRGB(8,16,12), Sidebar=Color3.fromRGB(14,24,18)},
-    Sunset = {Bg=Color3.fromRGB(26,16,18), Surface=Color3.fromRGB(42,26,30), Elevated=Color3.fromRGB(58,36,40), Stroke=Color3.fromRGB(88,56,58), Text=Color3.fromRGB(252,242,238), Sub=Color3.fromRGB(180,152,148), Accent=Color3.fromRGB(255,128,78), Accent2=Color3.fromRGB(255,202,84), Header=Color3.fromRGB(32,20,22), Divider=Color3.fromRGB(54,34,38), WindowBg=Color3.fromRGB(26,16,18), ContentBg=Color3.fromRGB(18,10,12), Sidebar=Color3.fromRGB(26,16,18)},
-    Amoled = {Bg=Color3.fromRGB(0,0,0), Surface=Color3.fromRGB(12,12,14), Elevated=Color3.fromRGB(22,22,26), Stroke=Color3.fromRGB(38,38,46), Text=Color3.fromRGB(245,245,248), Sub=Color3.fromRGB(140,140,152), Accent=Color3.fromRGB(110,200,255), Accent2=Color3.fromRGB(170,140,255), Header=Color3.fromRGB(0,0,0), Divider=Color3.fromRGB(20,20,24), WindowBg=Color3.fromRGB(0,0,0), ContentBg=Color3.fromRGB(8,8,10), Sidebar=Color3.fromRGB(0,0,0)},
-    Dracula = {Bg=Color3.fromRGB(30,30,46), Surface=Color3.fromRGB(40,40,58), Elevated=Color3.fromRGB(54,54,76), Stroke=Color3.fromRGB(68,68,96), Text=Color3.fromRGB(248,248,242), Sub=Color3.fromRGB(168,168,190), Accent=Color3.fromRGB(189,147,249), Accent2=Color3.fromRGB(255,121,198), Header=Color3.fromRGB(34,34,52), Divider=Color3.fromRGB(50,50,70), WindowBg=Color3.fromRGB(26,26,40), ContentBg=Color3.fromRGB(20,20,32), Sidebar=Color3.fromRGB(30,30,46)},
+    Cactus    = {Bg=Color3.fromRGB(20,26,22), Surface=Color3.fromRGB(30,40,32), Elevated=Color3.fromRGB(42,56,44), Stroke=Color3.fromRGB(58,78,60), Text=Color3.fromRGB(243,248,241), Sub=Color3.fromRGB(151,173,153), Accent=Color3.fromRGB(88,200,120), Accent2=Color3.fromRGB(180,220,90), Header=Color3.fromRGB(26,34,28), Divider=Color3.fromRGB(44,60,46), WindowBg=Color3.fromRGB(22,30,24), ContentBg=Color3.fromRGB(14,20,16), Sidebar=Color3.fromRGB(20,26,22)},
+    Sakura    = {Bg=Color3.fromRGB(30,20,26), Surface=Color3.fromRGB(44,30,40), Elevated=Color3.fromRGB(58,40,52), Stroke=Color3.fromRGB(88,60,78), Text=Color3.fromRGB(253,241,247), Sub=Color3.fromRGB(183,150,172), Accent=Color3.fromRGB(255,133,178), Accent2=Color3.fromRGB(255,186,206), Header=Color3.fromRGB(36,24,32), Divider=Color3.fromRGB(64,44,56), WindowBg=Color3.fromRGB(28,18,24), ContentBg=Color3.fromRGB(20,12,16), Sidebar=Color3.fromRGB(30,20,26)},
+    Ocean     = {Bg=Color3.fromRGB(12,22,36), Surface=Color3.fromRGB(22,36,56), Elevated=Color3.fromRGB(32,50,76), Stroke=Color3.fromRGB(48,74,108), Text=Color3.fromRGB(228,241,252), Sub=Color3.fromRGB(133,161,190), Accent=Color3.fromRGB(56,200,232), Accent2=Color3.fromRGB(72,128,255), Header=Color3.fromRGB(16,28,46), Divider=Color3.fromRGB(30,48,72), WindowBg=Color3.fromRGB(12,22,36), ContentBg=Color3.fromRGB(8,14,24), Sidebar=Color3.fromRGB(12,22,36)},
+    Forest    = {Bg=Color3.fromRGB(14,24,18), Surface=Color3.fromRGB(22,38,28), Elevated=Color3.fromRGB(32,54,42), Stroke=Color3.fromRGB(50,82,62), Text=Color3.fromRGB(235,247,239), Sub=Color3.fromRGB(138,167,149), Accent=Color3.fromRGB(88,220,140), Accent2=Color3.fromRGB(176,232,92), Header=Color3.fromRGB(18,30,22), Divider=Color3.fromRGB(30,50,38), WindowBg=Color3.fromRGB(14,24,18), ContentBg=Color3.fromRGB(8,16,12), Sidebar=Color3.fromRGB(14,24,18)},
+    Sunset    = {Bg=Color3.fromRGB(26,16,18), Surface=Color3.fromRGB(42,26,30), Elevated=Color3.fromRGB(58,36,40), Stroke=Color3.fromRGB(88,56,58), Text=Color3.fromRGB(252,242,238), Sub=Color3.fromRGB(180,152,148), Accent=Color3.fromRGB(255,128,78), Accent2=Color3.fromRGB(255,202,84), Header=Color3.fromRGB(32,20,22), Divider=Color3.fromRGB(54,34,38), WindowBg=Color3.fromRGB(26,16,18), ContentBg=Color3.fromRGB(18,10,12), Sidebar=Color3.fromRGB(26,16,18)},
+    Amoled    = {Bg=Color3.fromRGB(0,0,0), Surface=Color3.fromRGB(12,12,14), Elevated=Color3.fromRGB(22,22,26), Stroke=Color3.fromRGB(38,38,46), Text=Color3.fromRGB(245,245,248), Sub=Color3.fromRGB(140,140,152), Accent=Color3.fromRGB(110,200,255), Accent2=Color3.fromRGB(170,140,255), Header=Color3.fromRGB(0,0,0), Divider=Color3.fromRGB(20,20,24), WindowBg=Color3.fromRGB(0,0,0), ContentBg=Color3.fromRGB(8,8,10), Sidebar=Color3.fromRGB(0,0,0)},
+    Dracula   = {Bg=Color3.fromRGB(30,30,46), Surface=Color3.fromRGB(40,40,58), Elevated=Color3.fromRGB(54,54,76), Stroke=Color3.fromRGB(68,68,96), Text=Color3.fromRGB(248,248,242), Sub=Color3.fromRGB(168,168,190), Accent=Color3.fromRGB(189,147,249), Accent2=Color3.fromRGB(255,121,198), Header=Color3.fromRGB(34,34,52), Divider=Color3.fromRGB(50,50,70), WindowBg=Color3.fromRGB(26,26,40), ContentBg=Color3.fromRGB(20,20,32), Sidebar=Color3.fromRGB(30,30,46)},
 }
-local ThemeOrder = {"Midnight", "MacOS", "MacOSDark", "Cactus", "Sakura", "Ocean", "Forest", "Sunset", "Amoled", "Dracula"}
+local ThemeOrder = {"Midnight","MacOS","MacOSDark","Cactus","Sakura","Ocean","Forest","Sunset","Amoled","Dracula"}
 local Pal, themeName = {}, "Midnight"
-
 local function loadPalette(name)
     local base = Themes.Midnight local src = Themes[name] or base
     for k in pairs(Pal) do Pal[k] = nil end
@@ -58,10 +55,8 @@ loadPalette("Midnight")
 
 local Status = {Info=Color3.fromRGB(150,150,150), Success=Color3.fromRGB(78,214,140), Warning=Color3.fromRGB(255,192,72), Error=Color3.fromRGB(255,90,102)}
 local StatusIcons = {Info={"bell"}, Success={"check-circle","check"}, Warning={"alert-triangle","alert-circle"}, Error={"x-circle","x"}}
-local Glyphs = {["bell"]="B",["check-circle"]="+",["check"]="+",["alert-triangle"]="!",["alert-circle"]="!",["x-circle"]="x",["x"]="x",["minus"]="-",["plus"]="+",["chevron-down"]="v",["chevron-up"]="^",["chevron-right"]=">",["chevron-left"]="<",["search"]="o",["menu"]="=",["activity"]="~",["lock"]="#",["key"]="K",["discord"]="D",["sprout"]="*",["shield"]="S",["zap"]="Z",["settings"]="*",["save"]="S",["download"]="v",["trash-2"]="X",["refresh-cw"]="R",["external-link"]=">"}
-
+local Glyphs = {["bell"]="B",["check-circle"]="+",["check"]="+",["alert-triangle"]="!",["alert-circle"]="!",["x-circle"]="x",["x"]="x",["minus"]="-",["plus"]="+",["chevron-down"]="v",["chevron-up"]="^",["chevron-right"]=">",["chevron-left"]="<",["search"]="o",["menu"]="=",["activity"]="~",["lock"]="#",["key"]="K",["discord"]="D",["sprout"]="*",["shield"]="S",["zap"]="Z",["settings"]="*",["save"]="S",["download"]="v",["trash-2"]="X",["refresh-cw"]="R",["external-link"]=">",["layers"]="L",["message-circle"]="M",["home"]="H",["players"]="P",["combat"]="C"}
 local Fonts = {Modern={Enum.Font.Gotham,Enum.Font.GothamMedium,Enum.Font.GothamBold}, Rounded={Enum.Font.Nunito,Enum.Font.Nunito,Enum.Font.FredokaOne}, Mono={Enum.Font.RobotoMono,Enum.Font.RobotoMono,Enum.Font.RobotoMono}, Classic={Enum.Font.SourceSans,Enum.Font.SourceSansSemibold,Enum.Font.SourceSansBold}, Clean={Enum.Font.Ubuntu,Enum.Font.Ubuntu,Enum.Font.Ubuntu}}
-local FontOrder = {"Modern","Rounded","Mono","Classic","Clean"}
 local currentFont, animSpeed, currentScale = "Modern", 1, 1
 
 local Root = Instance.new("ScreenGui")
@@ -85,8 +80,7 @@ local function viewport()
     return v
 end
 
-local binds = {}
-local activeBindCapture = nil
+local binds, activeBindCapture = {}, nil
 local fontObjs = setmetatable({}, {__mode = "k"})
 local themeHooks, tweens = {}, setmetatable({}, {__mode = "k"})
 
@@ -96,15 +90,13 @@ local function play(obj, dur, props, style, dir)
     for k in pairs(props) do names[#names + 1] = k end
     table.sort(names)
     local key = table.concat(names, ",")
-    local slot = tweens[obj] or {}
-    tweens[obj] = slot
+    local slot = tweens[obj] or {} tweens[obj] = slot
     if slot[key] then slot[key]:Cancel() end
     local info = TweenInfo.new(math.max(dur / animSpeed, 0.001), style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out)
     local tw = TweenService:Create(obj, info, props)
     slot[key] = tw tw:Play()
     return tw
 end
-
 local function after(tw, fn)
     if not tw then return end
     local c
@@ -113,7 +105,6 @@ local function after(tw, fn)
         if state == Enum.PlaybackState.Completed then fn() end
     end)
 end
-
 local function fadeGroup(container, dur, target, style, dir)
     if not container or not container.Parent then return end
     local tw
@@ -127,7 +118,6 @@ local function fadeGroup(container, dur, target, style, dir)
     end
     return tw
 end
-
 local function restoreGroup(container)
     if not container then return end
     if container:IsA("CanvasGroup") then container.GroupTransparency = 0 end
@@ -181,7 +171,6 @@ local function refreshTheme(animated, accentOnly)
     end
     for _, obj in ipairs(toRemove) do binds[obj] = nil end
 end
-
 local function onTheme(fn) themeHooks[#themeHooks + 1] = fn end
 local function round(parent, r) return mk("UICorner", {CornerRadius = UDim.new(0, r), Parent = parent}) end
 local function outline(parent, key, thick, trans)
@@ -215,7 +204,6 @@ local function tx(class, props, weight, tone)
     if parent then o.Parent = parent end
     return o
 end
-
 local function setFont(name)
     if not Fonts[name] then return end
     currentFont = name
@@ -240,7 +228,7 @@ pcall(function()
             elseif type(val) == "table" then
                 if val.url then IconMap[name] = { url = tostring(val.url) }
                 elseif val[1] and type(val[1]) == "number" then
-                    local sz = val[2] or {48, 48} local off = val[3] or {0, 0}
+                    local sz, off = val[2] or {48,48}, val[3] or {0,0}
                     IconMap[name] = { sprite = { id = val[1], w = sz[1] or 48, h = sz[2] or 48, x = off[1] or 0, y = off[2] or 0 } }
                 end
             end
@@ -258,7 +246,6 @@ local function resolveIcon(name)
     return IconMap[s]
 end
 local function firstIcon(list) for _, n in ipairs(list) do if IconMap[n] then return n end end return list[1] end
-
 local function makeIcon(parent, name, size, tone, props)
     local holder = mk("Frame", {BackgroundTransparency = 1, Size = UDim2.fromOffset(size, size)})
     if props then for k, v in pairs(props) do holder[k] = v end end
@@ -297,14 +284,8 @@ local function v2(input) return Vector2.new(input.Position.X, input.Position.Y) 
 
 local function makeDraggable(handles, target, opts)
     opts = opts or {}
-    local state = { dragging = false, moved = false, startInput = Vector2.new(), startPos = Vector2.new(), lastInput = Vector2.new(), lastTime = 0, velocity = Vector2.new(), currentPos = Vector2.new(), targetPos = Vector2.new(), lastHit = {x = 0, y = 0}, runConn = nil }
+    local state = { dragging = false, moved = false, startInput = Vector2.new(), startPos = Vector2.new(), lastInput = Vector2.new(), lastTime = 0, velocity = Vector2.new(), currentPos = Vector2.new(), targetPos = Vector2.new(), runConn = nil }
     local smoothing = opts.smoothing or 26
-    local function hit(axis, dir, strength)
-        if not opts.onBump then return end
-        local now = os.clock()
-        if now - state.lastHit[axis] < 0.22 then return end
-        state.lastHit[axis] = now opts.onBump(axis, dir, strength or 1)
-    end
     local function screenToPosition(screenPos)
         local parent = target.Parent
         if not parent then return screenPos end
@@ -320,13 +301,7 @@ local function makeDraggable(handles, target, opts)
             state.targetPos = state.targetPos + state.velocity * dt
             state.velocity = state.velocity * math.exp(-dt * 7)
             if state.velocity.Magnitude < 2 then state.velocity = Vector2.new() end
-            if opts.clamp then
-                local want = state.targetPos local clamped = opts.clamp(want)
-                local dx, dy = want.X - clamped.X, want.Y - clamped.Y
-                if math.abs(dx) > 0.5 then hit("x", dx > 0 and 1 or -1, math.min(1, math.abs(dx) / 80)) state.velocity = Vector2.new(-state.velocity.X * 0.32, state.velocity.Y) end
-                if math.abs(dy) > 0.5 then hit("y", dy > 0 and 1 or -1, math.min(1, math.abs(dy) / 80)) state.velocity = Vector2.new(state.velocity.X, -state.velocity.Y * 0.32) end
-                state.targetPos = clamped
-            end
+            if opts.clamp then state.targetPos = opts.clamp(state.targetPos) end
         end
         local alpha = 1 - math.exp(-dt * smoothing)
         state.currentPos = state.currentPos:Lerp(state.targetPos, alpha)
@@ -350,7 +325,6 @@ local function makeDraggable(handles, target, opts)
             state.lastInput = v2(input) state.lastTime = os.clock()
             state.velocity = Vector2.new()
             ensureRun()
-            if opts.onBegin then opts.onBegin() end
         end))
         keep(UserInputService.InputChanged:Connect(function(input)
             if not state.dragging then return end
@@ -359,8 +333,7 @@ local function makeDraggable(handles, target, opts)
             if not isMouse and not isTouch then return end
             local now = os.clock() local newPos = v2(input) local dt = now - state.lastTime
             if dt > 0.001 and dt < 0.25 then
-                local inst = (newPos - state.lastInput) / dt
-                state.velocity = state.velocity:Lerp(inst, 0.4)
+                state.velocity = state.velocity:Lerp((newPos - state.lastInput) / dt, 0.4)
             end
             state.lastInput = newPos state.lastTime = now
             local delta = newPos - state.startInput
@@ -369,7 +342,6 @@ local function makeDraggable(handles, target, opts)
             local want = state.startPos + delta
             if opts.clamp then want = opts.clamp(want) end
             state.targetPos = want
-            if opts.onMove then opts.onMove(want) end
         end))
         keep(UserInputService.InputEnded:Connect(function(input)
             if not state.dragging then return end
@@ -377,15 +349,14 @@ local function makeDraggable(handles, target, opts)
             state.dragging = false
             local maxV = opts.maxVelocity or 2400
             if state.velocity.Magnitude > maxV then state.velocity = state.velocity.Unit * maxV end
-            if opts.onEnd then opts.onEnd(state.moved) end
-            if not state.moved and opts.onClick then opts.onClick() end
         end))
     end
     return state
 end
 
 local function makeFirer(getValue, run)
-    local last = {} local busy = false local api = {}
+    local last, busy = {}, false
+    local api = {}
     function api.Fire()
         if busy then return end
         busy = true
@@ -393,7 +364,8 @@ local function makeFirer(getValue, run)
             while true do
                 local v = getValue()
                 if v == last then break end
-                last = v pcall(run, v)
+                last = v
+                pcall(run, v)
             end
             busy = false
         end)
@@ -424,90 +396,49 @@ do
     end))
 end
 
+-- DETECT
 local Detect = {}
-local EXECUTOR_SIGNS = {
-    {"Synapse", function() return syn and syn.protect_gui end}, {"Script-Ware", function() return ScriptWare end},
-    {"Krnl", function() return KRNL_LOADED end}, {"Fluxus", function() return Fluxus end}, {"Wave", function() return Wave end},
-    {"Electron", function() return electron end}, {"Sirhurt", function() return is_sirhurt_closure end},
-    {"Solara", function() return solara end}, {"Delta", function() return delta end}, {"Codex", function() return codex end},
-    {"AWP", function() return AWP end}, {"Swift", function() return swift end}, {"Trigon", function() return trigon end},
-    {"Cactus", function() return env and env.CactusLibInstance end},
-}
 function Detect.executor()
     if type(identifyexecutor) == "function" then
-        local ok, name, ver = pcall(identifyexecutor)
-        if ok and name and name ~= "" and tostring(name):lower() ~= "unknown" then return tostring(name), ver and tostring(ver) or nil end
+        local ok, name = pcall(identifyexecutor)
+        if ok and name and tostring(name):lower() ~= "unknown" then return tostring(name), nil end
     end
-    for _, entry in ipairs(EXECUTOR_SIGNS) do local ok, res = pcall(entry[2]) if ok and res then return entry[1], nil end end
-    return nil, nil
+    if syn and syn.protect_gui then return "Synapse" end
+    if KRNL_LOADED then return "Krnl" end
+    if is_sirhurt_closure then return "Sirhurt" end
+    if getgenv and getgenv().CactusLibInstance then return "Cactus" end
+    return "Unknown", nil
 end
 function Detect.supportsScript()
-    local caps = 0
-    if type(game.HttpGet) == "function" or type(game.http_get) == "function" then caps = caps + 1 end
-    if type(writefile) == "function" then caps = caps + 1 end
-    if type(hookfunction) == "function" or type(hookfunc) == "function" then caps = caps + 1 end
-    if type(getgenv) == "function" then caps = caps + 1 end
-    return caps >= 3
+    local n = 0
+    if game.HttpGet or game.http_get then n = n + 1 end
+    if writefile then n = n + 1 end
+    if hookfunction or hookfunc then n = n + 1 end
+    if getgenv then n = n + 1 end
+    return n >= 3
 end
-local friendsCache = nil
-local function fetchFriends()
-    if friendsCache then return friendsCache end
-    local list = {}
-    local ok, pages = pcall(function() return Players:GetFriendsAsync(LocalPlayer.UserId) end)
-    if ok and pages then
-        local guard = 0
-        while guard < 25 do
-            guard = guard + 1
-            local pageOk, page = pcall(function() return pages:GetCurrentPage() end)
-            if not pageOk or type(page) ~= "table" then break end
-            for _, f in ipairs(page) do list[#list + 1] = {Id=f.Id, Username=f.Username, DisplayName=f.DisplayName, IsOnline=f.IsOnline} end
-            if pages.IsFinished then break end
-            local advOk = pcall(function() pages:AdvanceToNextPageAsync() end)
-            if not advOk then break end
-        end
-    end
-    friendsCache = list
-    return list
-end
-function Detect.friendStats()
-    local list = fetchFriends() local inServer, online, offline, inGame = {}, 0, 0, {}
-    for _, p in ipairs(Players:GetPlayers()) do inGame[p.UserId] = true end
-    for _, f in ipairs(list) do
-        if inGame[f.Id] then inServer[#inServer + 1] = f end
-        if f.IsOnline then online = online + 1 else offline = offline + 1 end
-    end
-    return { total=#list, online=online, offline=offline, inServer=inServer }
-end
-Cactus.Detect = Detect Cactus._fetchFriends = fetchFriends
+Cactus.Detect = Detect
 
--- POPUP (fixed smooth close: content + panel disappear as one)
+-- POPUP (fixed: panel + content fade out together)
 local Popup = {}
 local catcher = mk("TextButton", {Name = "PopupCatcher", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 60, Parent = Root})
 catcher.Activated:Connect(function() Popup.close() end)
 function Popup.close(instant)
     local cur = Popup.current
     if not cur then return end
-    Popup.current = nil
-    catcher.Visible = false
+    Popup.current = nil catcher.Visible = false
     if cur.follow then cur.follow:Disconnect() end
     if cur.onClose then task.spawn(cur.onClose) end
     if instant then cur.frame:Destroy() return end
-    local dur = 0.22
+    local dur = 0.2
     play(cur.frame, dur, {Size = UDim2.fromOffset(cur.w, 0)}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
     if cur.frame:IsA("CanvasGroup") then
         play(cur.frame, dur, {GroupTransparency = 1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
     end
     for _, d in ipairs(cur.frame:GetDescendants()) do
         if d:IsA("UIStroke") then play(d, dur, {Transparency = 1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In) end
-        if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
-            play(d, dur, {TextTransparency = 1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-        end
-        if d:IsA("ImageLabel") then play(d, dur, {ImageTransparency = 1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In) end
-        if d:IsA("Frame") and d.BackgroundTransparency < 1 then
-            play(d, dur, {BackgroundTransparency = 1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-        end
     end
-    task.delay(dur + 0.08, function() if cur.frame.Parent then cur.frame:Destroy() end end)
+    task.delay(dur + 0.06, function() if cur.frame.Parent then cur.frame:Destroy() end end)
 end
 function Popup.open(anchor, o)
     Popup.close(true)
@@ -526,8 +457,7 @@ function Popup.open(anchor, o)
     end
     local frame = mk("CanvasGroup", {Name = "Popup", AnchorPoint = Vector2.new(0, up and 1 or 0), Size = UDim2.fromOffset(w, 0), ClipsDescendants = true, ZIndex = 61, Parent = Root})
     bind(frame, "BackgroundColor3", "Surface")
-    frame.BackgroundTransparency = 0.05
-    round(frame, 12)
+    frame.BackgroundTransparency = 0.05 round(frame, 12)
     outline(frame, "Stroke", 1.2, 0.1)
     mk("UIScale", {Scale = sc, Parent = frame})
     local function place()
@@ -536,11 +466,9 @@ function Popup.open(anchor, o)
         local x = pa.X
         if o.align == "right" then x = pa.X + ps.X - w * sc end
         x = math.clamp(x, 6, math.max(6, v.X - w * sc - 6))
-        local y = up and (pa.Y - gap) or (pa.Y + ps.Y + gap)
-        frame.Position = UDim2.fromOffset(x, y)
+        frame.Position = UDim2.fromOffset(x, up and (pa.Y - gap) or (pa.Y + ps.Y + gap))
     end
-    place()
-    o.build(frame, w, h)
+    place() o.build(frame, w, h)
     catcher.Visible = true
     local cur = {frame = frame, w = w, owner = o.owner, onClose = o.onClose}
     cur.follow = RunService.RenderStepped:Connect(function()
@@ -552,15 +480,16 @@ function Popup.open(anchor, o)
     return frame
 end
 
+-- THEME API
 local themeListeners, customAccent, rainbowConn = {}, nil, nil
 local function setTheme(name, animated)
     if not Themes[name] then return end
     themeName = name customAccent = nil loadPalette(name) refreshTheme(animated)
-    task.defer(function() refreshTheme(false) end) task.delay(0.05, function() refreshTheme(false) end)
+    task.defer(function() refreshTheme(false) end)
     for _, fn in ipairs(themeListeners) do pcall(fn, name) end
 end
 local function setAccent(c1, c2)
-    customAccent = {c1, c2 or c1:Lerp(Color3.new(1, 1, 1), 0.25)}
+    customAccent = {c1, c2 or c1:Lerp(Color3.new(1,1,1), 0.25)}
     Pal.Accent = customAccent[1] Pal.Accent2 = customAccent[2]
     refreshTheme(true, true) task.defer(function() refreshTheme(false, true) end)
 end
@@ -579,31 +508,28 @@ local function setRainbow(on)
         refreshTheme(true)
     end
 end
-function Cactus:SetTheme(name) setTheme(name, true) end
+function Cactus:SetTheme(n) setTheme(n, true) end
 function Cactus:SetAccent(c1, c2) setAccent(c1, c2) end
 function Cactus:SetRainbow(on) setRainbow(on and true or false) end
-function Cactus:SetFont(name) setFont(name) end
+function Cactus:SetFont(n) setFont(n) end
 function Cactus:GetThemes() local o = {} for _, n in ipairs(ThemeOrder) do o[#o + 1] = n end return o end
-function Cactus:AddTheme(name, data) if not Themes[name] then ThemeOrder[#ThemeOrder + 1] = name end Themes[name] = data end
 function Cactus:SetAnimationSpeed(s) animSpeed = math.clamp(tonumber(s) or 1, 0.1, 60) end
 function Cactus:RefreshTheme() refreshTheme(false) end
-function Cactus:SetAutosave(on, delay) Cactus.Autosave = on and true or false if delay then Cactus.AutosaveDelay = math.clamp(tonumber(delay) or 1.5, 0.2, 20) end end
 
 -- NOTIFICATIONS
 local Notes = {active = {}, queue = {}, byKey = {}, queuedKey = {}, max = 4, duration = 4, position = "TopRight", expanded = false}
 local noteLayer = mk("Frame", {Name = "Notifications", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 100, Parent = Root})
 local CORNERS = {
-    TopRight     = {ax = 1,   ay = 0, dy =  1}, TopLeft      = {ax = 0,   ay = 0, dy =  1},
-    TopCenter    = {ax = 0.5, ay = 0, dy =  1}, BottomRight  = {ax = 1,   ay = 1, dy = -1},
-    BottomLeft   = {ax = 0,   ay = 1, dy = -1}, BottomCenter = {ax = 0.5, ay = 1, dy = -1},
+    TopRight={ax=1,ay=0,dy=1}, TopLeft={ax=0,ay=0,dy=1}, TopCenter={ax=0.5,ay=0,dy=1},
+    BottomRight={ax=1,ay=1,dy=-1}, BottomLeft={ax=0,ay=1,dy=-1}, BottomCenter={ax=0.5,ay=1,dy=-1},
 }
-local PEEK = 12 local EDGE = 16 local GAP = 8 local noteLoop local collapseToken = 0
+local PEEK, EDGE, GAP = 12, 16, 8
+local noteLoop, collapseToken = nil, 0
 local function cornerOf() return CORNERS[Notes.position] or CORNERS.TopRight end
 local function stackWidth() local v = viewport() return math.clamp(math.floor(v.X - 32), 260, 360) end
-local function spawnOffset(c) if c.ax == 1 then return 120, 0 end if c.ax == 0 then return -120, 0 end return 0, -120 * c.dy end
-local function edgeOffset(c) local xOff = (c.ax == 0.5) and 0 or (c.ax == 1 and -EDGE or EDGE) local yOff = (c.ay == 0) and EDGE or -EDGE return xOff, yOff end
+local function spawnOffset(c) if c.ax == 1 then return 120,0 end if c.ax == 0 then return -120,0 end return 0, -120 * c.dy end
+local function edgeOffset(c) return (c.ax == 0.5 and 0 or (c.ax == 1 and -EDGE or EDGE)), (c.ay == 0 and EDGE or -EDGE) end
 local function anyHovered() for _, n in ipairs(Notes.active) do if n.hover then return true end end return false end
-
 local function layoutAll(animated)
     local c = cornerOf() local w = stackWidth() local cum = 0
     for i, n in ipairs(Notes.active) do
@@ -620,8 +546,8 @@ local function layoutAll(animated)
             end
             n.frame.ZIndex = 300 - i
             if animated then
-                play(n.frame, 0.46, {Position = pos, Size = UDim2.fromOffset(w, h)}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-                play(n.scaleObj, 0.46, {Scale = sc}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                play(n.frame, 0.46, {Position = pos, Size = UDim2.fromOffset(w, h)}, Enum.EasingStyle.Quart)
+                play(n.scaleObj, 0.46, {Scale = sc}, Enum.EasingStyle.Quart)
             else
                 n.frame.Position = pos n.frame.Size = UDim2.fromOffset(w, h) n.scaleObj.Scale = sc
             end
@@ -641,9 +567,9 @@ local function ensureNoteLoop()
         for i = #Notes.active, 1, -1 do
             local n = Notes.active[i]
             if n and not n.dying and not n.sticky then
-                if n.hover or n.dragging then n.expires = (n.expires or now) + dt end
+                if n.hover then n.expires = (n.expires or now) + dt end
                 local left = (n.expires or now) - now
-                if not n.custom and n.bar and n.bar.Parent and n.time and n.time > 0 then
+                if n.bar and n.bar.Parent and n.time and n.time > 0 then
                     n.bar.Size = UDim2.new(math.clamp(left / n.time, 0, 1), 0, 1, 0)
                 end
                 if left <= 0 then dismissNote(n) end
@@ -656,51 +582,47 @@ spawnNote = function(entry)
     local cfg, handle = entry.cfg, entry.handle
     local w = stackWidth() local c = cornerOf()
     local xOff, yOff = edgeOffset(c) local spawnX, spawnY = spawnOffset(c)
-    local n = { key = entry.key, count = entry.count, handle = handle, height = 70, depth = 0,
-        time = math.max(1, tonumber(cfg.Time) or Notes.duration), sticky = cfg.Sticky == true,
-        spawned = false, dragging = false, hover = false, dying = false }
+    local n = {key=entry.key, count=entry.count, handle=handle, height=70, depth=0,
+        time=math.max(1, tonumber(cfg.Time) or Notes.duration), sticky=cfg.Sticky == true, dying=false, hover=false}
     n.expires = os.clock() + n.time
-    local content = tostring(cfg.Content or "") local titleText = tostring(cfg.Name or cfg.Title or "Notification")
-    local frame = mk("CanvasGroup", { Name = "Note", AnchorPoint = Vector2.new(c.ax, c.ay),
-        Position = UDim2.new(c.ax, xOff + spawnX, c.ay, yOff + spawnY), Size = UDim2.fromOffset(w, n.height),
-        BackgroundColor3 = Color3.fromRGB(26, 26, 28), BackgroundTransparency = 0.05, GroupTransparency = 1, Parent = noteLayer })
+    local content = tostring(cfg.Content or "")
+    local frame = mk("CanvasGroup", {Name="Note", AnchorPoint=Vector2.new(c.ax, c.ay),
+        Position=UDim2.new(c.ax, xOff + spawnX, c.ay, yOff + spawnY),
+        Size=UDim2.fromOffset(w, n.height), BackgroundColor3=Color3.fromRGB(26,26,28),
+        BackgroundTransparency=0.05, GroupTransparency=1, Parent=noteLayer})
     round(frame, 12)
-    local frameStroke = mk("UIStroke", { Thickness = 1, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.fromRGB(50, 50, 55), Parent = frame })
-    local scaleObj = mk("UIScale", {Scale = 0.86, Parent = frame}) n.scaleObj = scaleObj
-    local iconWrap = mk("Frame", {Position = UDim2.fromOffset(16, 0), AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(28, 28), BackgroundTransparency = 1, ZIndex = 5, Parent = frame})
-    local icon = makeIcon(iconWrap, cfg.Icon or firstIcon(StatusIcons[entry.kind]) or "bell", 22, false, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 6})
-    icon.Color(Color3.fromRGB(240, 240, 240))
-    local textHolder = mk("Frame", {Position = UDim2.fromOffset(60, 0), AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.new(1, -76, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = frame})
-    mk("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Left, VerticalAlignment = Enum.VerticalAlignment.Center, Parent = textHolder})
-    local title = tx("TextLabel", {Text = titleText, TextSize = 14, Font = Fonts[currentFont][3], Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, LayoutOrder = 1, ZIndex = 5, Parent = textHolder}, 3)
-    title.TextColor3 = Color3.new(1, 1, 1)
-    local body = tx("TextLabel", {Text = content, TextSize = 12, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Visible = content ~= "", LayoutOrder = 2, ZIndex = 5, Parent = textHolder}, 1)
-    body.TextColor3 = Color3.fromRGB(160, 160, 160)
-    local barWrap = mk("Frame", {AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, 0), Size = UDim2.new(1, -24, 0, 2), BackgroundColor3 = Color3.fromRGB(40, 40, 45), Visible = not n.sticky, ZIndex = 3, Parent = frame})
+    local stroke = mk("UIStroke", {Thickness=1, Transparency=0.6, ApplyStrokeMode=Enum.ApplyStrokeMode.Border, Color=Color3.fromRGB(50,50,55), Parent=frame})
+    n.scaleObj = mk("UIScale", {Scale=0.86, Parent=frame})
+    local iconWrap = mk("Frame", {Position=UDim2.fromOffset(16,0), AnchorPoint=Vector2.new(0,0.5), Size=UDim2.fromOffset(28,28), BackgroundTransparency=1, ZIndex=5, Parent=frame})
+    local icon = makeIcon(iconWrap, cfg.Icon or firstIcon(StatusIcons[entry.kind]) or "bell", 22, false, {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5), ZIndex=6})
+    icon.Color(Color3.fromRGB(240,240,240))
+    local textHolder = mk("Frame", {Position=UDim2.fromOffset(60,0), AnchorPoint=Vector2.new(0,0.5), Size=UDim2.new(1,-76,0,0), AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1, Parent=frame})
+    mk("UIListLayout", {Padding=UDim.new(0,4), Parent=textHolder})
+    local title = tx("TextLabel", {Text=tostring(cfg.Name or "Notification"), TextSize=14, Size=UDim2.new(1,0,0,18), TextTruncate=Enum.TextTruncate.AtEnd, LayoutOrder=1, ZIndex=5, Parent=textHolder}, 3)
+    title.TextColor3 = Color3.new(1,1,1)
+    local body = tx("TextLabel", {Text=content, TextSize=12, Size=UDim2.new(1,0,0,0), AutomaticSize=Enum.AutomaticSize.Y, TextWrapped=true, TextYAlignment=Enum.TextYAlignment.Top, Visible=content ~= "", LayoutOrder=2, ZIndex=5, Parent=textHolder}, 1)
+    body.TextColor3 = Color3.fromRGB(160,160,160)
+    local barWrap = mk("Frame", {AnchorPoint=Vector2.new(0,1), Position=UDim2.new(0,12,1,0), Size=UDim2.new(1,-24,0,2), BackgroundColor3=Color3.fromRGB(40,40,45), Visible=not n.sticky, ZIndex=3, Parent=frame})
     round(barWrap, 1)
-    n.bar = mk("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 4, Parent = barWrap}) round(n.bar, 1)
+    n.bar = mk("Frame", {Size=UDim2.new(1,0,1,0), BackgroundColor3=Color3.new(1,1,1), ZIndex=4, Parent=barWrap})
+    round(n.bar, 1)
     n.frame, n.title, n.body = frame, title, body
-    frame.MouseEnter:Connect(function() n.hover = true tryExpand() play(frameStroke, 0.15, {Color = Color3.fromRGB(80, 80, 85), Transparency = 0.2}) end)
-    frame.MouseLeave:Connect(function() n.hover = false tryCollapse() play(frameStroke, 0.2, {Color = Color3.fromRGB(50, 50, 55), Transparency = 0.6}) end)
+    frame.MouseEnter:Connect(function() n.hover = true tryExpand() play(stroke, 0.15, {Transparency = 0.2}) end)
+    frame.MouseLeave:Connect(function() n.hover = false tryCollapse() play(stroke, 0.2, {Transparency = 0.6}) end)
     task.defer(function()
-        if n.dying or not frame.Parent then return end
+        if not frame.Parent then return end
         if content ~= "" then
             local sz = TextService:GetTextSize(content, 12, Fonts[currentFont][1], Vector2.new(w - 76, 1000))
             local lines = math.clamp(math.ceil(sz.Y / 15), 1, 3)
-            body.Size = UDim2.new(1, 0, 0, lines * 15)
-            n.height = 20 + 18 + 4 + (lines * 15) + 20
+            body.Size = UDim2.new(1,0,0,lines*15)
+            n.height = 20 + 18 + 4 + (lines*15) + 20
         else n.height = 60 end
-        iconWrap.Position = UDim2.new(0, 16, 0.5, 0)
-        if n.spawned then layoutAll(true) end
+        iconWrap.Position = UDim2.new(0,16,0.5,0)
+        layoutAll(true)
     end)
     table.insert(Notes.active, 1, n)
-    if entry.dedupe then Notes.byKey[n.key] = n end
     handle.n = n
-    task.delay(0.01, function()
-        if n.dying or not frame.Parent then return end
-        n.spawned = true layoutAll(true)
-        play(frame, 0.4, {GroupTransparency = 0}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-    end)
+    task.delay(0.01, function() layoutAll(true) play(frame, 0.4, {GroupTransparency=0}, Enum.EasingStyle.Quart) end)
     ensureNoteLoop()
     return n
 end
@@ -708,20 +630,17 @@ dismissNote = function(n)
     if not n or n.dying then return end
     n.dying = true
     for i, x in ipairs(Notes.active) do if x == n then table.remove(Notes.active, i) break end end
-    if Notes.byKey[n.key] == n then Notes.byKey[n.key] = nil end
-    if n.hover then n.hover = false tryCollapse() end
     if n.frame and n.frame.Parent then
         local c = cornerOf()
-        if n.depth == 0 or n.moved then
-            local dx, dy = spawnOffset(c) local curPos = n.frame.Position
-            local targetPos = UDim2.new(curPos.X.Scale, curPos.X.Offset + dx, curPos.Y.Scale, curPos.Y.Offset + dy)
-            play(n.frame, 0.42, {Position = targetPos}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-            play(n.frame, 0.34, {GroupTransparency = 1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-            play(n.scaleObj, 0.42, {Scale = 0.85}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+        if n.depth == 0 then
+            local dx, dy = spawnOffset(c)
+            local curPos = n.frame.Position
+            play(n.frame, 0.42, {Position = UDim2.new(curPos.X.Scale, curPos.X.Offset + dx, curPos.Y.Scale, curPos.Y.Offset + dy)}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+            play(n.frame, 0.34, {GroupTransparency=1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
         else
-            play(n.frame, 0.3, {GroupTransparency = 1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-            play(n.scaleObj, 0.3, {Scale = 0.85}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+            play(n.frame, 0.3, {GroupTransparency=1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
         end
+        play(n.scaleObj, 0.4, {Scale=0.85}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
         local f = n.frame
         task.delay(0.46, function() if f and f.Parent then f:Destroy() end end)
     end
@@ -730,29 +649,19 @@ dismissNote = function(n)
 end
 promoteQueue = function()
     while #Notes.active < Notes.max and #Notes.queue > 0 do
-        local entry = table.remove(Notes.queue, 1) Notes.queuedKey[entry.key] = nil spawnNote(entry)
+        local entry = table.remove(Notes.queue, 1) spawnNote(entry)
     end
 end
 function Cactus:MakeNotification(cfg)
     if type(cfg) ~= "table" then cfg = {Content = tostring(cfg)} end
     local kind = Status[cfg.Type] and cfg.Type or "Info"
-    local name = tostring(cfg.Name or cfg.Title or "Notification")
-    local content = tostring(cfg.Content or "")
-    local key = kind .. "|" .. name .. "|" .. content
-    local dedupe = not cfg.Sticky and not (type(cfg.Actions) == "table" and #cfg.Actions > 0)
-    if dedupe then
-        local live = Notes.byKey[key]
-        if live and not live.dying then return live.handle end
-        local waiting = Notes.queuedKey[key]
-        if waiting then return waiting.handle end
-    end
+    local key = kind .. "|" .. tostring(cfg.Name or "Notification") .. "|" .. tostring(cfg.Content or "")
     local handle = {}
     function handle:Dismiss() if handle.n then dismissNote(handle.n) end end
     function handle:SetTitle(t) if handle.n and handle.n.title then handle.n.title.Text = tostring(t) end end
     function handle:SetContent(t) if handle.n and handle.n.body then handle.n.body.Text = tostring(t) end end
-    local entry = {cfg = cfg, kind = kind, key = key, count = 1, handle = handle, dedupe = dedupe}
-    if #Notes.active >= Notes.max then Notes.queue[#Notes.queue + 1] = entry if dedupe then Notes.queuedKey[key] = entry end
-    else spawnNote(entry) end
+    local entry = {cfg=cfg, kind=kind, key=key, handle=handle}
+    if #Notes.active >= Notes.max then Notes.queue[#Notes.queue + 1] = entry else spawnNote(entry) end
     return handle
 end
 function Cactus:Notify(cfg) return Cactus:MakeNotification(cfg) end
@@ -764,18 +673,16 @@ function Cactus:SetNotificationPosition(name)
     for _, n in ipairs(Notes.active) do if n.frame then local c = CORNERS[name] n.frame.AnchorPoint = Vector2.new(c.ax, c.ay) end end
     layoutAll(true)
 end
-function Cactus:ClearNotifications() Notes.queue = {} Notes.queuedKey = {} for i = #Notes.active, 1, -1 do dismissNote(Notes.active[i]) end end
+function Cactus:ClearNotifications() Notes.queue = {} for i = #Notes.active, 1, -1 do dismissNote(Notes.active[i]) end end
 
-local adConn = nil
+local adStarted = false
 local function fireCactusAd()
-    pcall(function() Cactus:MakeNotification({Name = "CactusLib", Content = "Enjoying the UI? Check us out!", Type = "Info", Icon = "cactus", Time = 5}) end)
+    pcall(function() Cactus:MakeNotification({Name="CactusLib", Content="Enjoying the UI? Check us out!", Type="Info", Icon="cactus", Time=5}) end)
 end
-local function startCactusAds()
-    if adConn then return end
-    task.spawn(function() task.wait(1.5) fireCactusAd() end)
-    adConn = task.spawn(function() while true do task.wait(Cactus.AdInterval or 600) fireCactusAd() end end)
+Cactus._startAds = function()
+    if adStarted then return end adStarted = true
+    task.spawn(function() task.wait(2) fireCactusAd() while true do task.wait(Cactus.AdInterval or 600) fireCactusAd() end end)
 end
-Cactus._fireAd = fireCactusAd Cactus._startAds = startCactusAds
 
 -- DIALOG
 function Cactus:Dialog(cfg)
@@ -791,28 +698,32 @@ function Cactus:Dialog(cfg)
     if cfg.Content and cfg.Content ~= "" then tx("TextLabel", {Text=tostring(cfg.Content), TextSize=13, Size=UDim2.new(1,0,0,0), AutomaticSize=Enum.AutomaticSize.Y, TextWrapped=true, LayoutOrder=2, Parent=col}, 1, "Sub") end
     local row = mk("Frame", {Size=UDim2.new(1,0,0,40), BackgroundTransparency=1, LayoutOrder=3, Parent=col})
     mk("UIListLayout", {FillDirection=Enum.FillDirection.Horizontal, HorizontalAlignment=Enum.HorizontalAlignment.Right, VerticalAlignment=Enum.VerticalAlignment.Bottom, Padding=UDim.new(0,10), SortOrder=Enum.SortOrder.LayoutOrder, Parent=row})
-    local dialog = {} local closed = false
+    local dialog, closed = {}, false
     function dialog:Close()
         if closed then return end closed = true
-        play(layer, 0.22, {BackgroundTransparency = 1}) fadeGroup(box, 0.24, 1, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-        play(sc, 0.24, {Scale = 0.94}) task.delay(0.34, function() layer:Destroy() end)
+        play(layer, 0.22, {BackgroundTransparency=1}) fadeGroup(box, 0.24, 1, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+        play(sc, 0.24, {Scale=0.94}) task.delay(0.34, function() layer:Destroy() end)
     end
     for i, b in ipairs(cfg.Buttons or {{Name="OK", Primary=true}}) do
         local label = tostring(b.Name or "OK")
         local size = TextService:GetTextSize(label, 13, Fonts[currentFont][3], Vector2.new(400, 34))
-        local btn = tx("TextButton", {Text=label, Size=UDim2.fromOffset(math.max(80, size.X + 30), 36), LayoutOrder=i, TextXAlignment=Enum.TextXAlignment.Center, BackgroundTransparency=0, ZIndex=202, Parent=row}, 3)
+        local btn = tx("TextButton", {Text=label, Size=UDim2.fromOffset(math.max(80, size.X + 30), 36), LayoutOrder=i, TextXAlignment=Enum.TextXAlignment.Center, ZIndex=202, Parent=row}, 3)
         round(btn, 6)
         if b.Primary then
-            if b.Danger then btn.BackgroundColor3 = Status.Error btn.TextColor3 = Color3.new(1, 1, 1) else bind(btn, "BackgroundColor3", "Accent") btn.TextColor3 = onAccent() end
+            if b.Danger then btn.BackgroundColor3 = Status.Error btn.TextColor3 = Color3.new(1,1,1)
+            else bind(btn, "BackgroundColor3", "Accent") btn.TextColor3 = onAccent() end
         else bind(btn, "BackgroundColor3", "Elevated") end
-        btn.Activated:Connect(function() dialog:Close() if b.Callback then task.spawn(function() local ok, err = pcall(b.Callback) if not ok then Cactus:MakeNotification({Name="Action failed", Content=tostring(err), Type="Error"}) end end) end end)
+        btn.Activated:Connect(function()
+            dialog:Close()
+            if b.Callback then task.spawn(function() local ok, err = pcall(b.Callback) if not ok then Cactus:MakeNotification({Name="Action failed", Content=tostring(err), Type="Error"}) end end) end
+        end)
     end
     layer.Activated:Connect(function() if cfg.Dismissable ~= false then dialog:Close() end end)
-    play(layer, 0.25, {BackgroundTransparency = 0.55}) fadeGroup(box, 0.3, 0, Enum.EasingStyle.Quart) play(sc, 0.4, {Scale = 1}, Enum.EasingStyle.Back)
+    play(layer, 0.25, {BackgroundTransparency=0.55}) fadeGroup(box, 0.3, 0) play(sc, 0.4, {Scale=1}, Enum.EasingStyle.Back)
     return dialog
 end
 
--- CONFIG SYSTEM
+-- CONFIG
 local flagRefs, flagOrder, initFires, saveToken = {}, {}, {}, 0
 local function encode(v)
     local t = typeof(v)
@@ -832,187 +743,197 @@ local function decode(v)
     elseif v.t == "l" then return v.v end
     return v
 end
-local function fsReady() return type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function" and type(makefolder) == "function" and type(isfolder) == "function" end
+local function fsReady() return writefile and readfile and isfile and makefolder and isfolder end
 local function cfgPath(name) return Cactus.Folder .. "/" .. name .. ".json" end
 local function ensureFolder() if not isfolder(Cactus.Folder) then makefolder(Cactus.Folder) end end
 local function snapshot() local data = {} for _, flag in ipairs(flagOrder) do local ref = flagRefs[flag] if ref.save then data[flag] = encode(ref.get()) end end return data end
-function Cactus:SaveProfile(name) name = name or Cactus.Profile if not fsReady() then return false end return pcall(function() ensureFolder() writefile(cfgPath(name), HttpService:JSONEncode(snapshot())) end) end
-function Cactus:LoadProfile(name) name = name or Cactus.Profile if not fsReady() then return false end local ok, data = pcall(function() if not isfile(cfgPath(name)) then return nil end return HttpService:JSONDecode(readfile(cfgPath(name))) end) if not ok or type(data) ~= "table" then return false end Cactus.Profile = name for _, flag in ipairs(flagOrder) do local ref = flagRefs[flag] if ref.save and data[flag] ~= nil then pcall(ref.set, decode(data[flag])) end end return true end
-function Cactus:DeleteProfile(name) if not fsReady() or not delfile then return false end return pcall(function() if isfile(cfgPath(name or Cactus.Profile)) then delfile(cfgPath(name or Cactus.Profile)) end end) end
-function Cactus:ListProfiles() local out = {} if not fsReady() or not listfiles then return out end pcall(function() ensureFolder() for _, p in ipairs(listfiles(Cactus.Folder)) do local n = p:match("([^/\\]+)%.json$") if n and n:sub(1,1) ~= "_" then out[#out + 1] = n end end end) table.sort(out) return out end
+function Cactus:SaveProfile(name)
+    name = name or Cactus.Profile
+    if not fsReady() then return false end
+    return pcall(function() ensureFolder() writefile(cfgPath(name), HttpService:JSONEncode(snapshot())) end)
+end
+function Cactus:LoadProfile(name)
+    name = name or Cactus.Profile
+    if not fsReady() then return false end
+    local ok, data = pcall(function() if not isfile(cfgPath(name)) then return nil end return HttpService:JSONDecode(readfile(cfgPath(name))) end)
+    if not ok or type(data) ~= "table" then return false end
+    Cactus.Profile = name
+    for _, flag in ipairs(flagOrder) do
+        local ref = flagRefs[flag]
+        if ref.save and data[flag] ~= nil then pcall(ref.set, decode(data[flag])) end
+    end
+    return true
+end
+function Cactus:DeleteProfile(name)
+    if not fsReady() or not delfile then return false end
+    return pcall(function() if isfile(cfgPath(name or Cactus.Profile)) then delfile(cfgPath(name or Cactus.Profile)) end end)
+end
+function Cactus:ListProfiles()
+    local out = {}
+    if not fsReady() or not listfiles then return out end
+    pcall(function()
+        ensureFolder()
+        for _, p in ipairs(listfiles(Cactus.Folder)) do
+            local n = p:match("([^/\\]+)%.json$")
+            if n and n:sub(1,1) ~= "_" then out[#out + 1] = n end
+        end
+    end)
+    table.sort(out) return out
+end
 function Cactus:ExportConfig() return HttpService:JSONEncode(snapshot()) end
-function Cactus:ImportConfig(str) local ok, data = pcall(function() return HttpService:JSONDecode(str) end) if not ok or type(data) ~= "table" then return false end for _, flag in ipairs(flagOrder) do local ref = flagRefs[flag] if ref.save and data[flag] ~= nil then pcall(ref.set, decode(data[flag])) end end return true end
-local function queueSave() if not (Cactus.SaveConfig or Cactus.Autosave) or not Cactus._ready then return end saveToken = saveToken + 1 local mine = saveToken task.delay(Cactus.AutosaveDelay, function() if mine == saveToken then Cactus:SaveProfile() end end) end
+function Cactus:ImportConfig(str)
+    local ok, data = pcall(function() return HttpService:JSONDecode(str) end)
+    if not ok or type(data) ~= "table" then return false end
+    for _, flag in ipairs(flagOrder) do
+        local ref = flagRefs[flag]
+        if ref.save and data[flag] ~= nil then pcall(ref.set, decode(data[flag])) end
+    end
+    return true
+end
+local function queueSave()
+    if not (Cactus.SaveConfig or Cactus.Autosave) or not Cactus._ready then return end
+    saveToken = saveToken + 1 local mine = saveToken
+    task.delay(Cactus.AutosaveDelay, function() if mine == saveToken then Cactus:SaveProfile() end end)
+end
 
 -- HUD
-local Hud = {enabled=false, style="Modern", scale=1, clock24=true, seconds=true, items={FPS=true, Ping=true, Clock=true, Memory=false, Name=false}, title="CactusLib", chips={}, elapsed=0}
-local hudOrder = {"Name","FPS","Ping","Memory","Clock"}
+local Hud = {enabled=false, style="Modern", items={FPS=true, Ping=true, Clock=true, Memory=false, Name=false}, clock24=true, chips={}, title="CactusLib", elapsed=0}
 local hudFrame = mk("Frame", {Name="HUD", BackgroundTransparency=1, AutomaticSize=Enum.AutomaticSize.XY, Size=UDim2.new(), Position=UDim2.fromOffset(120,10), Visible=false, ZIndex=90, Parent=Root})
 stack(hudFrame, 6, Enum.FillDirection.Horizontal) mk("UIScale", {Parent=hudFrame})
 local HudStyles = {
-    Modern = {bg=function() return Pal.Surface end, bgT=0.12, radius=12, stroke=function() return Pal.Stroke end, strokeW=1, text=function() return Pal.Text end, font=Enum.Font.GothamBold, size=12, dot=true, padX=10, padY=6},
-    Minimal = {bgT=1, radius=0, strokeW=0, text=function() return Pal.Text end, font=Enum.Font.GothamMedium, size=13, dot=true, padX=4, padY=2, textStroke=true},
-    Neon = {bg=function() return Color3.fromRGB(8,8,14) end, bgT=0.1, radius=10, stroke=function() return Pal.Accent end, strokeW=1.5, text=function() return Pal.Accent end, font=Enum.Font.GothamBold, size=12, dot=false, padX=10, padY=6},
+    Modern={bg=function() return Pal.Surface end, bgT=0.12, radius=12, strokeW=1, text=function() return Pal.Text end, font=Enum.Font.GothamBold, size=12, dot=true, padX=10, padY=6},
+    Minimal={bgT=1, radius=0, strokeW=0, text=function() return Pal.Text end, font=Enum.Font.GothamMedium, size=13, dot=true, padX=4, padY=2},
+    Neon={bg=function() return Color3.fromRGB(8,8,14) end, bgT=0.1, radius=10, strokeW=1.5, text=function() return Pal.Accent end, font=Enum.Font.GothamBold, size=12, dot=false, padX=10, padY=6},
 }
-local HudStyleOrder = {"Modern","Minimal","Neon"}
 local function hudStyleChip(item, c)
     local st = HudStyles[Hud.style] or HudStyles.Modern
     c.frame.BackgroundColor3 = st.bg and st.bg(item) or Color3.new(0,0,0)
     c.frame.BackgroundTransparency = st.bgT c.corner.CornerRadius = UDim.new(0, st.radius)
-    c.stroke.Enabled = st.strokeW > 0 c.stroke.Thickness = st.strokeW c.stroke.Transparency = st.strokeT or 0.15
-    if st.stroke then c.stroke.Color = st.stroke(item) end
-    c.pad.PaddingLeft = UDim.new(0, st.padX) c.pad.PaddingRight = UDim.new(0, st.padX) c.pad.PaddingTop = UDim.new(0, st.padY) c.pad.PaddingBottom = UDim.new(0, st.padY)
-    c.label.Font = st.font c.label.TextSize = st.size c.label.TextColor3 = st.text(item) c.label.TextStrokeTransparency = st.textStroke and 0.35 or 1 c.label.TextStrokeColor3 = Color3.new(0,0,0)
+    c.stroke.Enabled = st.strokeW > 0 c.stroke.Thickness = st.strokeW c.stroke.Transparency = 0.15
+    c.stroke.Color = st.stroke and st.stroke(item) or Pal.Stroke
+    c.pad.PaddingLeft = UDim.new(0, st.padX) c.pad.PaddingRight = UDim.new(0, st.padX)
+    c.pad.PaddingTop = UDim.new(0, st.padY) c.pad.PaddingBottom = UDim.new(0, st.padY)
+    c.label.Font = st.font c.label.TextSize = st.size c.label.TextColor3 = st.text(item)
     c.dot.Visible = st.dot
 end
 local function hudText(item)
-    local st = HudStyles[Hud.style] or HudStyles.Modern local pre = st.prefix or ""
-    if item == "FPS" then return pre .. Metrics.fps .. " FPS" elseif item == "Ping" then return pre .. Metrics.ping .. " ms"
-    elseif item == "Memory" then return pre .. Metrics.mem .. " MB" elseif item == "Name" then return pre .. Hud.title end
-    local fmt = Hud.clock24 and (Hud.seconds and "%H:%M:%S" or "%H:%M") or (Hud.seconds and "%I:%M:%S %p" or "%I:%M %p") return pre .. os.date(fmt)
+    if item == "FPS" then return Metrics.fps .. " FPS"
+    elseif item == "Ping" then return Metrics.ping .. " ms"
+    elseif item == "Memory" then return Metrics.mem .. " MB"
+    elseif item == "Name" then return Hud.title end
+    local fmt = Hud.clock24 and "%H:%M:%S" or "%I:%M:%S %p"
+    return os.date(fmt)
 end
 local function hudDotColor(item)
     if item == "FPS" then return Metrics.fps >= 50 and Status.Success or (Metrics.fps >= 30 and Status.Warning or Status.Error)
     elseif item == "Ping" then return Metrics.ping <= 90 and Status.Success or (Metrics.ping <= 170 and Status.Warning or Status.Error)
-    elseif item == "Memory" then return Pal.Accent2 end return Pal.Accent
+    elseif item == "Memory" then return Pal.Accent2 end
+    return Pal.Accent
 end
 local function hudUpdate() for item, c in pairs(Hud.chips) do c.label.Text = hudText(item) if c.dot.Visible then c.dot.BackgroundColor3 = hudDotColor(item) end end end
 local function hudBuild()
     for _, c in pairs(Hud.chips) do c.frame:Destroy() end Hud.chips = {}
-    for i, item in ipairs(hudOrder) do
+    local order = {"Name","FPS","Ping","Memory","Clock"}
+    for i, item in ipairs(order) do
         if Hud.items[item] then
             local frame = mk("Frame", {AutomaticSize=Enum.AutomaticSize.XY, Size=UDim2.new(), LayoutOrder=i, Parent=hudFrame})
-            local c = {frame=frame} c.corner = mk("UICorner", {Parent=frame}) c.stroke = mk("UIStroke", {ApplyStrokeMode=Enum.ApplyStrokeMode.Border, Parent=frame}) c.pad = mk("UIPadding", {Parent=frame})
-            mk("UIListLayout", {FillDirection=Enum.FillDirection.Horizontal, VerticalAlignment=Enum.VerticalAlignment.Center, Padding=UDim.new(0,6), SortOrder=Enum.SortOrder.LayoutOrder, Parent=frame})
+            local c = {frame=frame}
+            c.corner = mk("UICorner", {Parent=frame})
+            c.stroke = mk("UIStroke", {ApplyStrokeMode=Enum.ApplyStrokeMode.Border, Parent=frame})
+            c.pad = mk("UIPadding", {Parent=frame})
+            mk("UIListLayout", {FillDirection=Enum.FillDirection.Horizontal, VerticalAlignment=Enum.VerticalAlignment.Center, Padding=UDim.new(0,6), Parent=frame})
             c.dot = mk("Frame", {Size=UDim2.fromOffset(8,8), LayoutOrder=1, Parent=frame}) round(c.dot, 4)
-            c.label = mk("TextLabel", {BackgroundTransparency=1, AutomaticSize=Enum.AutomaticSize.XY, Size=UDim2.new(), LayoutOrder=2, Text="", Parent=frame})
+            c.label = mk("TextLabel", {BackgroundTransparency=1, AutomaticSize=Enum.AutomaticSize.XY, Size=UDim2.new(), LayoutOrder=2, Parent=frame})
             Hud.chips[item] = c hudStyleChip(item, c)
         end
     end
     hudUpdate()
 end
-local function hudRestyle() for item, c in pairs(Hud.chips) do hudStyleChip(item, c) end hudUpdate() end
-function Hud.set(on) Hud.enabled = on and true or false hudFrame.Visible = Hud.enabled if Hud.enabled then hudBuild() end end
+Hud.set = function(on) Hud.enabled = on and true or false hudFrame.Visible = Hud.enabled if Hud.enabled then hudBuild() end end
 keep(RunService.Heartbeat:Connect(function(dt) if not Hud.enabled then return end Hud.elapsed = Hud.elapsed + dt if Hud.elapsed >= 0.25 then Hud.elapsed = 0 hudUpdate() end end))
 makeDraggable({hudFrame}, hudFrame, {clamp=function(p) local v, s = viewport(), hudFrame.AbsoluteSize return Vector2.new(math.clamp(p.X, 0, math.max(0, v.X - s.X)), math.clamp(p.Y, 0, math.max(0, v.Y - s.Y))) end})
-onTheme(function() if Hud.enabled then hudRestyle() end end)
+Cactus.Hud = Hud
 
 -- WATERMARK
-local Watermark = {enabled=false, text="CactusLib", sub=nil, frame=nil}
-function Watermark.set(on)
+local Watermark = {enabled=false, text="CactusLib", sub=nil}
+Watermark.set = function(on)
     Watermark.enabled = on and true or false
     if Watermark.enabled then
         if not Watermark.frame then
             local f = mk("Frame", {Name="Watermark", BackgroundColor3=Pal.Surface, BackgroundTransparency=0.15, Position=UDim2.new(0,16,0,16), Size=UDim2.fromOffset(180,40), ZIndex=95, Parent=Root})
-            round(f, 12) local st = outline(f, "Stroke", 1.2, 0.4)
-            local ico = makeIcon(f, "zap", 18, "Accent", {AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,12,0.5,0)})
-            local lbl = tx("TextLabel", {Text=Watermark.text, TextSize=13, Position=UDim2.fromOffset(38,5), Size=UDim2.new(1,-46,0,16), ZIndex=96, Parent=f}, 3)
-            local sub = tx("TextLabel", {Text=Watermark.sub or ("v"..Cactus.Version), TextSize=10, Position=UDim2.fromOffset(38,22), Size=UDim2.new(1,-46,0,14), ZIndex=96, Parent=f}, 1, "Sub")
-            Watermark.frame = f Watermark.label = lbl Watermark.subLabel = sub Watermark.icon = ico
+            round(f, 12) outline(f, "Stroke", 1.2, 0.4)
+            makeIcon(f, "zap", 18, "Accent", {AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,12,0.5,0)})
+            local lbl = tx("TextLabel", {Text=Watermark.text, TextSize=13, Position=UDim2.fromOffset(38,5), Size=UDim2.new(1,-46,0,16), Parent=f}, 3)
+            local sub = tx("TextLabel", {Text=Watermark.sub or ("v"..Cactus.Version), TextSize=10, Position=UDim2.fromOffset(38,22), Size=UDim2.new(1,-46,0,14), Parent=f}, 1, "Sub")
+            Watermark.frame = f Watermark.label = lbl Watermark.subLabel = sub
             makeDraggable({f}, f, {clamp=function(p) local v, s = viewport(), f.AbsoluteSize return Vector2.new(math.clamp(p.X, 0, v.X - s.X), math.clamp(p.Y, 0, v.Y - s.Y)) end})
-            onTheme(function() if Watermark.frame then f.BackgroundColor3 = Pal.Surface st.Color = Pal.Stroke end end)
         end
         Watermark.frame.Visible = true fadeGroup(Watermark.frame, 0.25, 0)
     elseif Watermark.frame then Watermark.frame.Visible = false end
 end
-function Watermark.setText(t) Watermark.text = tostring(t) if Watermark.label then Watermark.label.Text = Watermark.text end end
-function Watermark.setSub(t) Watermark.sub = tostring(t) if Watermark.subLabel then Watermark.subLabel.Text = Watermark.sub end end
-Cactus.Watermark = Watermark Cactus.Hud = Hud
+Watermark.setText = function(t) Watermark.text = tostring(t) if Watermark.label then Watermark.label.Text = Watermark.text end end
+Watermark.setSub = function(t) Watermark.sub = tostring(t) if Watermark.subLabel then Watermark.subLabel.Text = Watermark.sub end end
+Cactus.Watermark = Watermark
 
 -- KEYBINDS OVERLAY
 local kbEntries = {}
 local kbFrame = mk("Frame", {Name="Keybinds", Size=UDim2.fromOffset(190,0), AutomaticSize=Enum.AutomaticSize.Y, Position=UDim2.fromOffset(16,150), Visible=false, ZIndex=90, Parent=Root})
-bind(kbFrame, "BackgroundColor3", "Surface") round(kbFrame, 14) outline(kbFrame, "Stroke", 1.2, 0.15) inset(kbFrame, 10, 12, 12, 12) stack(kbFrame, 5) mk("UIScale", {Scale=1, Parent=kbFrame})
-local kbVisible = false
+bind(kbFrame, "BackgroundColor3", "Surface") round(kbFrame, 14) outline(kbFrame, "Stroke", 1.2, 0.15) inset(kbFrame, 10, 12, 12, 12) stack(kbFrame, 5)
+makeDraggable({kbFrame}, kbFrame, {clamp=function(p) local v, s = viewport(), kbFrame.AbsoluteSize return Vector2.new(math.clamp(p.X, 0, math.max(0, v.X - s.X)), math.clamp(p.Y, 0, math.max(0, v.Y - s.Y))) end})
 local function keyText(k)
     if not k or typeof(k) ~= "EnumItem" then return "None" end
     local map = {LeftShift="LShift", RightShift="RShift", LeftControl="LCtrl", RightControl="RCtrl", LeftAlt="LAlt", RightAlt="RAlt", Backquote="`", Return="Enter"}
     return map[k.Name] or k.Name or "?"
 end
-local function kbRebuild()
-    for _, c in ipairs(kbFrame:GetChildren()) do if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end end
-    tx("TextLabel", {Text="KEYBINDS", TextSize=11, Size=UDim2.new(1,0,0,16), LayoutOrder=0, Parent=kbFrame}, 3, "Accent")
-    local shown = 0
-    for i, e in ipairs(kbEntries) do
-        local key = e.get()
-        if key then
-            shown = shown + 1
-            local row = mk("Frame", {Size=UDim2.new(1,0,0,20), BackgroundTransparency=1, LayoutOrder=i, Parent=kbFrame})
-            tx("TextLabel", {Text=e.name, Size=UDim2.new(1,-60,1,0), TextTruncate=Enum.TextTruncate.AtEnd, TextSize=12, Parent=row}, 2)
-            tx("TextLabel", {Text=keyText(key), AnchorPoint=Vector2.new(1,0), Position=UDim2.fromScale(1,0), Size=UDim2.new(0,56,1,0), TextXAlignment=Enum.TextXAlignment.Right, TextSize=12, Parent=row}, 3, "Sub")
-        end
-    end
-    if shown == 0 then tx("TextLabel", {Text="No binds", TextSize=12, Size=UDim2.new(1,0,0,18), LayoutOrder=1, Parent=kbFrame}, 1, "Sub") end
-end
-makeDraggable({kbFrame}, kbFrame, {clamp=function(p) local v, s = viewport(), kbFrame.AbsoluteSize return Vector2.new(math.clamp(p.X, 0, math.max(0, v.X - s.X)), math.clamp(p.Y, 0, math.max(0, v.Y - s.Y))) end})
 
 -- STAT
 local Stat = {}
-function Stat.avatar(cb) task.spawn(function() local ok, img = pcall(function() return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end) if ok and img then cb(img) end end) end
-function Stat.gameName(cb) task.spawn(function() local ok, info = pcall(function() return MarketplaceService:GetProductInfo(game.PlaceId) end) if ok and info and info.Name then cb(info.Name) end end) end
-function Stat.humanoid() local ch = LocalPlayer.Character return ch and ch:FindFirstChildOfClass("Humanoid") end
-function Stat.age() local d = LocalPlayer.AccountAge or 0 if d >= 365 then return string.format("%.1f yrs", d / 365) end return d .. " days" end
-function Stat.session() local s = math.floor(os.clock() - (Cactus.Started or os.clock())) return string.format("%02d:%02d:%02d", math.floor(s/3600), math.floor(s/60)%60, s%60) end
-Cactus.Started = os.clock()
+function Stat.age() local d = LocalPlayer.AccountAge or 0 return d >= 365 and string.format("%.1f yrs", d/365) or (d.." days") end
+function Stat.session() local s = math.floor(os.clock() - Cactus.Started) return string.format("%02d:%02d:%02d", math.floor(s/3600), math.floor(s/60)%60, s%60) end
+Cactus.Stat = Stat
 
--- WINDOW
-local Hooks = {attach=nil, _pending=nil}
-local Sizes = {desktop={w=700,h=480,topH=50, sideW=200}, mobile={w=540,h=360,topH=46, sideW=160}}
-local SEARCH_ICON = "searchicon"
-
+-- ============================================================
+-- WINDOW + TAB + ELEMENT FACTORY
+-- ============================================================
 local ElementFactory
 local TabImpl = {}
+local Sizes = {desktop={w=700,h=480,topH=50, sideW=200}, mobile={w=540,h=360,topH=46, sideW=160}}
 
-local function registerFlag(flag, ref) if not flag then return end if not flagRefs[flag] then flagOrder[#flagOrder + 1] = flag end flagRefs[flag] = ref end
-local function errorText(err) local s = tostring(err or "unknown error") s = s:gsub("^[%w_%.%-%/:]+:%d+:%s*", "") if #s > 90 then s = s:sub(1, 87) .. "..." end return s end
-local function flashCard(card, color, seconds)
-    if not card or not card.Parent then return end
-    local sheet = mk("Frame", {Size=UDim2.fromScale(1,1), BackgroundColor3=color, BackgroundTransparency=0.55, ZIndex=44, Parent=card}) round(sheet, 12)
-    local stroke = card:FindFirstChildOfClass("UIStroke") local oldTrans = stroke and stroke.Transparency
-    if stroke then stroke.Color = color stroke.Transparency = 0 end
-    local dur = seconds or 0.9
-    local tw = play(sheet, dur, {BackgroundTransparency = 1}, Enum.EasingStyle.Quint) after(tw, function() if sheet.Parent then sheet:Destroy() end end)
-    task.delay(dur, function() if stroke and stroke.Parent then play(stroke, 0.3, {Color = Pal.Stroke, Transparency = oldTrans or 0.45}) end if sheet.Parent then sheet:Destroy() end end)
+local function registerFlag(flag, ref)
+    if not flag then return end
+    if not flagRefs[flag] then flagOrder[#flagOrder + 1] = flag end
+    flagRefs[flag] = ref
 end
+local function errorText(err) local s = tostring(err or "unknown") s = s:gsub("^[%w_%.%-%/:]+:%d+:%s*", "") if #s > 90 then s = s:sub(1, 87).."..." end return s end
 local function shake(card)
     if not card or not card.Parent then return end
     local base = card.Position
-    task.spawn(function() for _, dx in ipairs({6,-6,4,-4,2,0}) do if not card.Parent then return end card.Position = base + UDim2.fromOffset(dx, 0) task.wait(0.03) end if card.Parent then card.Position = base end end)
+    task.spawn(function()
+        for _, dx in ipairs({6,-6,4,-4,2,0}) do
+            if not card.Parent then return end
+            card.Position = base + UDim2.fromOffset(dx, 0) task.wait(0.03)
+        end
+    end)
 end
-local function toneColor(name)
-    if name == nil then return Pal.Accent end
-    if typeof(name) == "Color3" then return name end
-    if type(name) == "string" then if Pal[name] then return Pal[name] end if Status[name] then return Status[name] end end
-    return Pal.Accent
-end
-local function numFormat(v, step, suffix)
-    local s
-    if step < 1 then local frac = (tostring(step):gsub("^0%.", "")) local places = math.min(3, math.max(1, #frac)) s = string.format("%."..places.."f", v) s = (s:gsub("0+$", "")) s = (s:gsub("%.$", ""))
-    else s = tostring(math.floor(v + 0.5)) end
-    if suffix and suffix ~= "" then return s.." "..suffix end return s
-end
-local function snapTo(v, step, min) if step <= 0 then return v end return min + math.floor((v - min) / step + 0.5) * step end
 
--- TAB IMPL
 function TabImpl.make(Window, tcfg)
-    local P = Window._parts local mobile = P.mobile
+    local P = Window._parts
     tcfg = tcfg or {}
     local name = tostring(tcfg.Name or "Tab")
     local pendingBuilder = type(tcfg.Builder) == "function" and tcfg.Builder or nil
     local tabBuilt = false
-    local Tab = {Name=name, Sections={}, Window=Window, SubTabs={}}
+    local Tab = {Name=name, Sections={}, Window=Window}
     local index = #Window.Tabs + 1 Tab.Index = index
 
     local btn = mk("TextButton", {Name="Tab_"..name, Size=UDim2.new(1,0,0,36), BackgroundTransparency=1, LayoutOrder=index, ZIndex=17, Parent=P.tabScroll})
     round(btn, 6) Tab.Button = btn
-    local ico = makeIcon(btn, tcfg.Icon or "chevron-right", 16, "Sub", {AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,10,0.5,0), ZIndex=18})
+    local ico = makeIcon(btn, tcfg.Icon or "chevron-right", 16, "Sub", {AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,10,0.5,0)})
     ico.Image.ZIndex = 18 ico.Glyph.ZIndex = 18 Tab.IconObj = ico
     local tabLabel = tx("TextLabel", {Text=name, TextSize=13, Position=UDim2.new(0,34,0,0), Size=UDim2.new(1,0,1,0), TextXAlignment=Enum.TextXAlignment.Left, ZIndex=18, Parent=btn}, 2)
     Tab.Label = tabLabel
-    function Tab:SetIcon(id) ico.Set(id) end
 
     local page = mk("CanvasGroup", {Name="Page_"..name, Size=UDim2.fromScale(1,1), BackgroundTransparency=1, GroupTransparency=1, Visible=false, ZIndex=23, Parent=P.content})
-    local scroll = mk("ScrollingFrame", {Name="Scroll", Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ScrollBarThickness=4, ScrollBarImageTransparency=0.35, CanvasSize=UDim2.new(), AutomaticCanvasSize=Enum.AutomaticSize.Y, ScrollingDirection=Enum.ScrollingDirection.Y, ElasticBehavior=Enum.ElasticBehavior.Never, ZIndex=23, Parent=page})
+    local scroll = mk("ScrollingFrame", {Name="Scroll", Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ScrollBarThickness=4, ScrollBarImageTransparency=0.35, CanvasSize=UDim2.new(), AutomaticCanvasSize=Enum.AutomaticSize.Y, ScrollingDirection=Enum.ScrollingDirection.Y, ZIndex=23, Parent=page})
     bind(scroll, "ScrollBarImageColor3", "Stroke")
     inset(scroll, 20, 20, 20, 20) stack(scroll, 12)
     Tab.Page, Tab.Scroll = page, scroll
@@ -1025,13 +946,12 @@ function TabImpl.make(Window, tcfg)
     btn.MouseLeave:Connect(function() if Window.Selected ~= Tab then play(btn, 0.2, {BackgroundTransparency = 1}) ico.Color(Pal.Sub) tabLabel.TextColor3 = Pal.Sub end end)
     btn.InputBegan:Connect(function(i) if isPointer(i) and Window.SelectTab then Window:SelectTab(Tab) end end)
 
-    if #Window.Tabs == 1 then task.defer(function() task.wait() if Window.SelectTab then Window:SelectTab(Tab, true) end end) end
+    if #Window.Tabs == 1 then task.defer(function() if Window.SelectTab then Window:SelectTab(Tab, true) end end) end
 
     local tabApi = ElementFactory(Window, Tab, scroll, nil)
     tabApi.Window = Window tabApi.Tab = Tab
 
     function Tab:_EnsureBuilt() if tabBuilt then return end tabBuilt = true if pendingBuilder then pcall(pendingBuilder, tabApi) end end
-    function tabApi:AddSubTab(subName) return tabApi:AddSection({Name=tostring(subName or "Tab")}) end
 
     function tabApi:AddSection(sc)
         sc = type(sc) == "table" and sc or {Name = sc}
@@ -1039,15 +959,16 @@ function TabImpl.make(Window, tcfg)
         local holder = mk("Frame", {Name="Section_"..secName, Size=UDim2.new(1,0,0,0), AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1, LayoutOrder=#Tab.Sections + 1, ZIndex=23, Parent=scroll})
         holder:SetAttribute("_SectionName", secName)
         stack(holder, 8)
-        local head = mk("TextButton", {Size=UDim2.new(1,0,0,mobile and 34 or 30), BackgroundTransparency=1, LayoutOrder=0, ZIndex=24, Parent=holder})
+        local head = mk("TextButton", {Size=UDim2.new(1,0,0,30), BackgroundTransparency=1, LayoutOrder=0, ZIndex=24, Parent=holder})
         local secLabel = tx("TextLabel", {Text=string.upper(secName), TextSize=12, Position=UDim2.fromOffset(4,0), Size=UDim2.new(1,-30,1,0), ZIndex=25, Parent=head}, 3, "Sub")
-        local chev = makeIcon(head, "chevron-down", 14, "Sub", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-4,0.5,0), ZIndex=25})
+        local chev = makeIcon(head, "chevron-down", 14, "Sub", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-4,0.5,0)})
         chev.Image.ZIndex = 25 chev.Glyph.ZIndex = 25
         local bodyClip = mk("Frame", {Name="Body", Size=UDim2.new(1,0,0,0), AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1, LayoutOrder=1, ZIndex=24, Parent=holder})
         stack(bodyClip, 8)
-        local section = ElementFactory(Window, Tab, bodyClip, secName) section.Holder = holder Tab.Sections[#Tab.Sections + 1] = section
+        local section = ElementFactory(Window, Tab, bodyClip, secName) section.Holder = holder
+        Tab.Sections[#Tab.Sections + 1] = section
 
-        local collapsed = false local fullSize = 0 local collapseTween
+        local collapsed, fullSize, collapseTween = false, 0, nil
         local function setCollapsed(state)
             if collapsed == state then return end
             collapsed = state Popup.close(true)
@@ -1055,18 +976,18 @@ function TabImpl.make(Window, tcfg)
             if state then
                 fullSize = bodyClip.AbsoluteSize.Y / math.max(currentScale, 0.01)
                 bodyClip.AutomaticSize = Enum.AutomaticSize.None bodyClip.ClipsDescendants = true
-                bodyClip.Size = UDim2.new(1, 0, 0, fullSize)
-                collapseTween = play(bodyClip, 0.32, {Size = UDim2.new(1, 0, 0, 0)}, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
-                play(chev.Image, 0.25, {Rotation = -90}) play(chev.Glyph, 0.25, {Rotation = -90})
+                bodyClip.Size = UDim2.new(1,0,0,fullSize)
+                collapseTween = play(bodyClip, 0.32, {Size=UDim2.new(1,0,0,0)}, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
+                play(chev.Image, 0.25, {Rotation=-90}) play(chev.Glyph, 0.25, {Rotation=-90})
             else
-                play(chev.Image, 0.25, {Rotation = 0}) play(chev.Glyph, 0.25, {Rotation = 0})
-                local target = fullSize bodyClip.Size = UDim2.new(1, 0, 0, 0) bodyClip.AutomaticSize = Enum.AutomaticSize.Y
+                play(chev.Image, 0.25, {Rotation=0}) play(chev.Glyph, 0.25, {Rotation=0})
+                local target = fullSize bodyClip.Size = UDim2.new(1,0,0,0) bodyClip.AutomaticSize = Enum.AutomaticSize.Y
                 task.defer(function()
                     if collapsed then return end
-                    local measured = bodyClip.AbsoluteSize.Y / math.max(currentScale, 0.01)
-                    if measured > 0 then target = measured end
+                    local m = bodyClip.AbsoluteSize.Y / math.max(currentScale, 0.01)
+                    if m > 0 then target = m end
                     bodyClip.AutomaticSize = Enum.AutomaticSize.None bodyClip.ClipsDescendants = true
-                    collapseTween = play(bodyClip, 0.34, {Size = UDim2.new(1, 0, 0, target)}, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
+                    collapseTween = play(bodyClip, 0.34, {Size=UDim2.new(1,0,0,target)}, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut)
                     after(collapseTween, function() if not collapsed then bodyClip.AutomaticSize = Enum.AutomaticSize.Y bodyClip.ClipsDescendants = false end end)
                 end)
             end
@@ -1082,7 +1003,7 @@ function TabImpl.make(Window, tcfg)
         return section
     end
 
-    function tabApi:SetAllCollapsed(state) state = state ~= false for _, sec in ipairs(Tab.Sections) do if sec.Collapse then pcall(sec.Collapse, state) end end end
+    function tabApi:SetAllCollapsed(state) for _, sec in ipairs(Tab.Sections) do if sec.Collapse then pcall(sec.Collapse, state ~= false) end end end
     function tabApi:CollapseAll() tabApi:SetAllCollapsed(true) end
     function tabApi:ExpandAll() tabApi:SetAllCollapsed(false) end
 
@@ -1099,7 +1020,11 @@ function TabImpl.select(Window, target, instant)
     Window.Selected = target if target._EnsureBuilt then target:_EnsureBuilt() end
     local forward = not prev or target.Index > prev.Index
     if instant or not prev then
-        for _, t in ipairs(Window.Tabs) do t.Page.Visible = t == target t.Page.GroupTransparency = t == target and 0 or 1 t.Page.Position = UDim2.fromOffset(0, 0) end
+        for _, t in ipairs(Window.Tabs) do
+            t.Page.Visible = t == target
+            t.Page.GroupTransparency = t == target and 0 or 1
+            t.Page.Position = UDim2.fromOffset(0, 0)
+        end
         if target.Restore then target.Restore() end
     else
         local dir = forward and 1 or -1 local contentW = Window._parts.content.AbsoluteSize.X
@@ -1107,9 +1032,9 @@ function TabImpl.select(Window, target, instant)
         outPage.Visible = true outPage.Position = UDim2.fromOffset(0, 0) outPage.GroupTransparency = 0
         play(outPage, 0.32, {Position = UDim2.fromOffset(-contentW * dir, 0)}, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
         play(outPage, 0.26, {GroupTransparency = 1}, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut)
-        task.delay(0.34, function() if Window.Selected ~= prev then outPage.Visible = false outPage.Position = UDim2.fromOffset(0, 0) outPage.GroupTransparency = 1 end end)
+        task.delay(0.34, function() if Window.Selected ~= prev then outPage.Visible = false outPage.Position = UDim2.fromOffset(0,0) outPage.GroupTransparency = 1 end end)
         local inPage = target.Page inPage.Visible = true inPage.GroupTransparency = 1 inPage.Position = UDim2.fromOffset(contentW * dir, 0) target.Restore()
-        play(inPage, 0.42, {Position = UDim2.fromOffset(0, 0)}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+        play(inPage, 0.42, {Position = UDim2.fromOffset(0,0)}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
         play(inPage, 0.32, {GroupTransparency = 0}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
     end
     for _, t in ipairs(Window.Tabs) do
@@ -1122,6 +1047,9 @@ function TabImpl.select(Window, target, instant)
     if Window.OnTabChanged then task.spawn(Window.OnTabChanged, target) end
 end
 
+-- ============================================================
+-- Cactus:MakeWindow
+-- ============================================================
 function Cactus:MakeWindow(cfg)
     cfg = cfg or {}
     local title = tostring(cfg.Name or "CactusLib")
@@ -1130,7 +1058,7 @@ function Cactus:MakeWindow(cfg)
     local size = mobile and Sizes.mobile or Sizes.desktop
     local baseW = tonumber(cfg.Width) or size.w
     local baseH = tonumber(cfg.Height) or size.h
-    local topH = size.topH local sideW = size.sideW
+    local topH, sideW = size.topH, size.sideW
 
     Cactus.Folder = tostring(cfg.ConfigFolder or Cactus.Folder)
     Cactus.SaveConfig = cfg.SaveConfig == true
@@ -1141,41 +1069,39 @@ function Cactus:MakeWindow(cfg)
     Cactus.ShowClose = cfg.ShowClose ~= false
     if cfg.AutoShow ~= nil then Cactus.AutoShow = cfg.AutoShow ~= false end
     if cfg.AdInterval then Cactus.AdInterval = tonumber(cfg.AdInterval) or 600 end
-    Hud.title = title Watermark.text = title Watermark.setSub(subtitle)
 
     if cfg.Theme and Themes[cfg.Theme] then setTheme(cfg.Theme, false) end
     if cfg.Font and Fonts[cfg.Font] then setFont(cfg.Font) end
     if cfg.Accent then setAccent(cfg.Accent, cfg.Accent2) end
 
-    local toggleKey = cfg.ToggleKey or Enum.KeyCode.RightShift
-    local Window = {Tabs={}, Name=title, Hidden=true, Minimized=false, Selected=nil, Scale=1, ToggleKey=toggleKey, Cfg=cfg, Morphing=false}
+    local Window = {Tabs={}, Name=title, Hidden=true, Minimized=false, Selected=nil, Scale=1, ToggleKey=cfg.ToggleKey or Enum.KeyCode.RightShift, Cfg=cfg, Morphing=false}
     Cactus.Windows[#Cactus.Windows + 1] = Window
-    local searchIndex = {}
 
     local shell = mk("CanvasGroup", {Name="Shell", AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5), Size=UDim2.fromOffset(baseW, baseH), BackgroundTransparency=1, GroupTransparency=1, Visible=false, ZIndex=10, Parent=Root})
     Window.Shell = shell
     local uiScale = mk("UIScale", {Scale=0.9, Parent=shell})
-
     local winCard = mk("CanvasGroup", {Name="WindowCard", Size=UDim2.fromOffset(baseW, baseH), BackgroundTransparency=0.04, Parent=shell})
     bind(winCard, "BackgroundColor3", "WindowBg") round(winCard, 10) outline(winCard, "Stroke", 1, 0.32)
     local winClip = mk("Frame", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ClipsDescendants=true, ZIndex=20, Parent=winCard}) round(winClip, 10)
 
     local header = mk("Frame", {Name="Header", Size=UDim2.new(1,0,0,topH), BackgroundTransparency=1, ZIndex=22, Parent=winClip})
-    local grabStrip = mk("TextButton", {Name="GrabStrip", Size=UDim2.new(1,0,1,0), BackgroundTransparency=1, Text="", AutoButtonColor=false, ZIndex=21, Parent=header})
-
-    tx("TextLabel", {Text=title, TextSize=14, Font=Fonts[currentFont][3], Position=UDim2.fromOffset(20,0), Size=UDim2.new(1,-100,1,0), TextXAlignment=Enum.TextXAlignment.Left, ZIndex=23, Parent=header}, 3)
-    tx("TextLabel", {Text=subtitle, TextSize=12, Position=UDim2.fromOffset(20 + TextService:GetTextSize(title, 14, Fonts[currentFont][3], Vector2.new(1000,100)).X + 12, 0), Size=UDim2.new(1,-100,1,0), TextXAlignment=Enum.TextXAlignment.Left, Visible=subtitle ~= "", ZIndex=23, Parent=header}, 1, "Sub")
+    local grabStrip = mk("TextButton", {Name="GrabStrip", Size=UDim2.new(1,0,1,0), BackgroundTransparency=1, ZIndex=21, Parent=header})
+    tx("TextLabel", {Text=title, TextSize=14, Position=UDim2.fromOffset(20,0), Size=UDim2.new(1,-100,1,0), ZIndex=23, Parent=header}, 3)
+    if subtitle ~= "" then
+        local titleW = TextService:GetTextSize(title, 14, Fonts[currentFont][3], Vector2.new(1000,100)).X
+        tx("TextLabel", {Text=subtitle, TextSize=12, Position=UDim2.fromOffset(20 + titleW + 12, 0), Size=UDim2.new(1,-100,1,0), ZIndex=23, Parent=header}, 1, "Sub")
+    end
 
     local closeBtn = mk("TextButton", {Name="Close", AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-16,0.5,0), Size=UDim2.fromOffset(26,26), BackgroundTransparency=1, ZIndex=31, Parent=header})
     round(closeBtn, 6)
-    local closeIco = makeIcon(closeBtn, "x", 16, "Sub", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5), ZIndex=32})
+    local closeIco = makeIcon(closeBtn, "x", 16, "Sub", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5)})
     closeIco.Image.ZIndex = 32 closeIco.Glyph.ZIndex = 32
     closeBtn.MouseEnter:Connect(function() play(closeBtn, 0.15, {BackgroundTransparency=0.8, BackgroundColor3=Status.Error}) closeIco.Color(Color3.new(1,1,1)) end)
     closeBtn.MouseLeave:Connect(function() play(closeBtn, 0.2, {BackgroundTransparency=1}) closeIco.Color(Pal.Sub) end)
 
     local minBtn = mk("TextButton", {Name="Minimize", AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-46,0.5,0), Size=UDim2.fromOffset(26,26), BackgroundTransparency=1, ZIndex=31, Parent=header})
     round(minBtn, 6)
-    local minIco = makeIcon(minBtn, "minus", 16, "Sub", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5), ZIndex=32})
+    local minIco = makeIcon(minBtn, "minus", 16, "Sub", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5)})
     minIco.Image.ZIndex = 32 minIco.Glyph.ZIndex = 32
     minBtn.MouseEnter:Connect(function() play(minBtn, 0.15, {BackgroundTransparency=0.8}) minIco.Color(Pal.Text) end)
     minBtn.MouseLeave:Connect(function() play(minBtn, 0.2, {BackgroundTransparency=1}) minIco.Color(Pal.Sub) end)
@@ -1187,8 +1113,7 @@ function Cactus:MakeWindow(cfg)
     -- SEARCH
     local searchBox = mk("Frame", {Position=UDim2.fromOffset(12,12), Size=UDim2.new(1,-24,0,34), ZIndex=22, Parent=sidebar})
     bind(searchBox, "BackgroundColor3", "Bg") searchBox.BackgroundTransparency = 0.5 round(searchBox, 8)
-    local sIco = makeIcon(searchBox, SEARCH_ICON, 14, "Sub", {AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,10,0.5,0), ZIndex=23})
-    sIco.Image.ZIndex = 23 sIco.Glyph.ZIndex = 23
+    makeIcon(searchBox, "searchicon", 14, "Sub", {AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,10,0.5,0)})
     local sText = tx("TextBox", {PlaceholderText="Search", Position=UDim2.fromOffset(32,0), Size=UDim2.new(1,-42,1,0), TextSize=13, ZIndex=23, Parent=searchBox}, 1, "Sub")
     sText.ClearTextOnFocus = false
 
@@ -1202,24 +1127,21 @@ function Cactus:MakeWindow(cfg)
         end
         return best and best.Text or ""
     end
-    local searchQuery = ""
     local function applySearch()
-        local q = (searchQuery or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+        local q = (sText.Text or ""):lower():gsub("^%s+",""):gsub("%s+$","")
         local anyVisible = false
         for _, tab in ipairs(Window.Tabs) do
-            local tabName = (tab.Name or ""):lower()
-            local tabMatch = q == "" or tabName:find(q, 1, true) ~= nil
+            local tabMatch = q == "" or (tab.Name or ""):lower():find(q, 1, true) ~= nil
             local anySectionVisible = false
             for _, section in ipairs(tab.Sections or {}) do
                 local holder = section.Holder
                 if holder then
-                    local secName = (holder:GetAttribute("_SectionName") or ""):lower()
-                    local secMatch = q == "" or secName:find(q, 1, true) ~= nil
+                    local secMatch = q == "" or (holder:GetAttribute("_SectionName") or ""):lower():find(q, 1, true) ~= nil
                     local body = holder:FindFirstChild("Body")
                     local anyElemVisible = false
                     if body then
                         for _, child in ipairs(body:GetChildren()) do
-                            if child:IsA("GuiObject") and not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
+                            if child:IsA("GuiObject") then
                                 local name = elementName(child)
                                 local elemMatch = q == "" or name:lower():find(q, 1, true) ~= nil
                                 local show = q == "" or secMatch or elemMatch
@@ -1236,14 +1158,6 @@ function Cactus:MakeWindow(cfg)
             local showTab = q == "" or tabMatch or anySectionVisible
             if tab.Button.Visible ~= showTab then tab.Button.Visible = showTab end
             if showTab then anyVisible = true end
-            if Window.Selected == tab and not showTab then
-                for _, t in ipairs(Window.Tabs) do
-                    if t.Button.Visible then
-                        if Window.SelectTab then Window:SelectTab(t, true) end
-                        break
-                    end
-                end
-            end
         end
         local hint = Window._searchHint
         if not hint then
@@ -1252,40 +1166,38 @@ function Cactus:MakeWindow(cfg)
         end
         hint.Visible = (q ~= "" and not anyVisible)
     end
-    sText:GetPropertyChangedSignal("Text"):Connect(function() searchQuery = sText.Text applySearch() end)
+    sText:GetPropertyChangedSignal("Text"):Connect(applySearch)
     Window._reapplySearch = applySearch
 
     local tabScroll = mk("ScrollingFrame", {Name="TabScroll", Position=UDim2.fromOffset(10,56), Size=UDim2.new(1,-20,1,-116), BackgroundTransparency=1, ScrollBarThickness=0, CanvasSize=UDim2.new(), AutomaticCanvasSize=Enum.AutomaticSize.Y, ScrollingDirection=Enum.ScrollingDirection.Y, ZIndex=22, Parent=sidebar})
     stack(tabScroll, 4)
 
     -- PLAYER PILL
-    local playerPill = mk("TextButton", {Name="PlayerInfo", Size=UDim2.new(1,-16,0,50), Position=UDim2.new(0,8,1,-58), Parent=sidebar, ZIndex=15})
+    local playerPill = mk("TextButton", {Name="PlayerInfo", Size=UDim2.new(1,-16,0,50), Position=UDim2.new(0,8,1,-58), ZIndex=15, Parent=sidebar})
     bind(playerPill, "BackgroundColor3", "Surface") playerPill.BackgroundTransparency = 0.14
     local pillStroke = outline(playerPill, "Stroke", 1.2, 0.5)
     local pillAvatar = mk("ImageLabel", {AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,8,0.5,0), Size=UDim2.fromOffset(34,34), ZIndex=16, Parent=playerPill})
     bind(pillAvatar, "BackgroundColor3", "Elevated") round(pillAvatar, 8)
     task.spawn(function() local ok, img = pcall(function() return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end) if ok and img and pillAvatar.Parent then pillAvatar.Image = img end end)
-    tx("TextLabel", {Text=LocalPlayer.DisplayName, TextSize=12, Font=Fonts[currentFont][3], Position=UDim2.fromOffset(50,8), Size=UDim2.new(1,-60,0,16), TextXAlignment=Enum.TextXAlignment.Left, TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=16, Parent=playerPill}, 3)
-    tx("TextLabel", {Text="@"..LocalPlayer.Name, TextSize=10, Position=UDim2.fromOffset(50,24), Size=UDim2.new(1,-60,0,14), TextXAlignment=Enum.TextXAlignment.Left, TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=16, Parent=playerPill}, 1, "Sub")
-    playerPill.MouseEnter:Connect(function() play(pillStroke, 0.18, {Transparency = 0.05}) play(pillStroke, 0.4, {Thickness = 1.6}) end)
-    playerPill.MouseLeave:Connect(function() play(pillStroke, 0.25, {Transparency = 0.5}) play(pillStroke, 0.4, {Thickness = 1.2}) end)
+    tx("TextLabel", {Text=LocalPlayer.DisplayName, TextSize=12, Position=UDim2.fromOffset(50,8), Size=UDim2.new(1,-60,0,16), TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=16, Parent=playerPill}, 3)
+    tx("TextLabel", {Text="@"..LocalPlayer.Name, TextSize=10, Position=UDim2.fromOffset(50,24), Size=UDim2.new(1,-60,0,14), TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=16, Parent=playerPill}, 1, "Sub")
+    playerPill.MouseEnter:Connect(function() play(pillStroke, 0.18, {Transparency=0.05, Thickness=1.6}) end)
+    playerPill.MouseLeave:Connect(function() play(pillStroke, 0.25, {Transparency=0.5, Thickness=1.2}) end)
 
     local contentWrap = mk("Frame", {Name="ContentWrap", Position=UDim2.fromOffset(sideW, topH), Size=UDim2.new(1,-sideW,1,-topH), BackgroundTransparency=1, ClipsDescendants=true, ZIndex=21, Parent=winClip})
     local content = mk("Frame", {Name="Content", Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ClipsDescendants=true, ZIndex=22, Parent=contentWrap})
     Window.Content = content
 
-    -- RESIZE (fixed: keeps top-left pinned, clamped to viewport)
+    -- RESIZE (keeps top-left pinned, clamps to viewport)
     local resizeGrip = mk("TextButton", {Name="ResizeGrip", AnchorPoint=Vector2.new(1,1), Position=UDim2.new(1,-10,1,-10), Size=UDim2.fromOffset(20,20), BackgroundTransparency=1, ZIndex=40, Parent=winClip})
-    local resizeGlyph = makeIcon(resizeGrip, "chevron-right", 12, "Sub", {AnchorPoint=Vector2.new(1,1), Position=UDim2.new(1,-2,1,-2), ZIndex=41})
+    local resizeGlyph = makeIcon(resizeGrip, "chevron-right", 12, "Sub", {AnchorPoint=Vector2.new(1,1), Position=UDim2.new(1,-2,1,-2)})
     resizeGlyph.Image.ZIndex = 41 resizeGlyph.Glyph.ZIndex = 41
     resizeGlyph.Image.Rotation = 45 resizeGlyph.Glyph.Rotation = 45
     local resizing, resizeStart, startSize, startTopLeft = false, nil, nil, nil
     resizeGrip.InputBegan:Connect(function(input)
-        if not isPointer(input) then return end
-        if Window.Hidden or Window.Minimized then return end
+        if not isPointer(input) or Window.Hidden or Window.Minimized then return end
         resizing = true resizeStart = v2(input)
-        startSize = winCard.AbsoluteSize
-        startTopLeft = shell.AbsolutePosition
+        startSize = winCard.AbsoluteSize startTopLeft = shell.AbsolutePosition
     end)
     keep(UserInputService.InputChanged:Connect(function(input)
         if not resizing or not startSize then return end
@@ -1295,20 +1207,15 @@ function Cactus:MakeWindow(cfg)
         local d = Vector2.new(input.Position.X, input.Position.Y) - resizeStart
         local sc = math.max(uiScale.Scale, 0.01)
         local vp = viewport()
-        local minW = math.floor(baseW * 0.55 * sc)
-        local minH = math.floor((topH + 140) * sc)
-        local maxW = vp.X - 20
-        local maxH = vp.Y - 20
-        local newW = math.clamp(startSize.X + d.X, minW, maxW)
-        local newH = math.clamp(startSize.Y + d.Y, minH, maxH)
-        local unscaledW = math.floor(newW / sc)
-        local unscaledH = math.floor(newH / sc)
-        local anchorX = startTopLeft.X + newW / 2
-        local anchorY = startTopLeft.Y + newH / 2
-        winCard.Size = UDim2.fromOffset(unscaledW, unscaledH)
-        shell.Size = UDim2.fromOffset(unscaledW, unscaledH)
-        local parentAbs = Root.AbsolutePosition
-        shell.Position = UDim2.fromOffset(anchorX - parentAbs.X, anchorY - parentAbs.Y)
+        local minW = math.floor(baseW * 0.55 * sc) local minH = math.floor((topH + 140) * sc)
+        local newW = math.clamp(startSize.X + d.X, minW, vp.X - 20)
+        local newH = math.clamp(startSize.Y + d.Y, minH, vp.Y - 20)
+        local unscW, unscH = math.floor(newW / sc), math.floor(newH / sc)
+        local anchorX = startTopLeft.X + newW / 2 local anchorY = startTopLeft.Y + newH / 2
+        winCard.Size = UDim2.fromOffset(unscW, unscH)
+        shell.Size   = UDim2.fromOffset(unscW, unscH)
+        local pa = Root.AbsolutePosition
+        shell.Position = UDim2.fromOffset(anchorX - pa.X, anchorY - pa.Y)
     end))
     keep(UserInputService.InputEnded:Connect(function(input)
         if not resizing then return end
@@ -1323,48 +1230,49 @@ function Cactus:MakeWindow(cfg)
     local launcherTitle = tx("TextLabel", {Text=title, TextSize=14, TextXAlignment=Enum.TextXAlignment.Center, Size=UDim2.fromScale(1,1), ZIndex=251, Parent=launcher}, 3)
     local launcherScale = mk("UIScale", {Scale=0, Parent=launcher})
     Window.Launcher = launcher
+
     local function showLauncher(on)
         if on then
-            launcher.Position = UDim2.new(0.5,0,0,16) launcher.BackgroundTransparency = 0 launcherStroke.Transparency = 0.55
-            launcherTitle.TextTransparency = 0 launcher.Visible = true launcherScale.Scale = 0.2
-            play(launcherScale, 0.5, {Scale = 1}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+            launcher.Position = UDim2.new(0.5,0,0,16) launcher.BackgroundTransparency = 0
+            launcherStroke.Transparency = 0.55 launcherTitle.TextTransparency = 0
+            launcher.Visible = true launcherScale.Scale = 0.2
+            play(launcherScale, 0.5, {Scale=1}, Enum.EasingStyle.Back)
         else
-            local tw = play(launcherScale, 0.25, {Scale = 0}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-            after(tw, function() launcher.Visible = false end)
+            after(play(launcherScale, 0.25, {Scale=0}, Enum.EasingStyle.Quint, Enum.EasingDirection.In), function() launcher.Visible = false end)
         end
     end
-    local show, hide
-    launcher.InputEnded:Connect(function(input) if isPointer(input) then show(true) end end)
 
     local closeToken = 0
     local function fitScale()
         local v = viewport()
-        local fit = math.min((v.X - 20) / baseW, (v.Y - 20) / baseH, 1)
-        return math.max(fit, 0.5) * Window.Scale
+        return math.max(math.min((v.X - 20) / baseW, (v.Y - 20) / baseH, 1), 0.5) * Window.Scale
     end
     local activeScale = 1
     local function applyScale(animated)
         activeScale = fitScale() currentScale = activeScale
-        if animated then play(uiScale, 0.3, {Scale = activeScale}) else uiScale.Scale = activeScale end
+        if animated then play(uiScale, 0.3, {Scale=activeScale}) else uiScale.Scale = activeScale end
     end
+
+    local show, hide
     show = function(fromMorph)
         Window.Morphing = false Window.Hidden = false Window.Minimized = false
         applyScale(false) shell.Position = UDim2.fromScale(0.5, 0.5)
         closeToken = closeToken + 1 shell.Visible = true
         if fromMorph and launcher.Visible then
             Window.Morphing = true
-            play(launcher, 0.3, {BackgroundTransparency = 1}) play(launcherScale, 0.3, {Scale = 0.15})
+            play(launcher, 0.3, {BackgroundTransparency=1})
+            play(launcherScale, 0.3, {Scale=0.15})
             shell.GroupTransparency = 1 uiScale.Scale = activeScale * 0.8
-            play(uiScale, 0.5, {Scale = activeScale}, Enum.EasingStyle.Back)
+            play(uiScale, 0.5, {Scale=activeScale}, Enum.EasingStyle.Back)
             fadeGroup(shell, 0.3, 0)
             task.delay(0.35, function() launcher.Visible = false Window.Morphing = false end)
         else
             shell.GroupTransparency = 1 uiScale.Scale = activeScale * 0.85
-            play(uiScale, 0.5, {Scale = activeScale}, Enum.EasingStyle.Elastic)
+            play(uiScale, 0.5, {Scale=activeScale}, Enum.EasingStyle.Elastic)
             fadeGroup(shell, 0.3, 0)
             if Cactus.ShowLauncher then showLauncher(false) end
         end
-        play(CactusBlur, 0.5, {Size = 16})
+        play(CactusBlur, 0.5, {Size=16})
     end
     hide = function(toMorph)
         Window.Morphing = false Window.Hidden = true
@@ -1374,51 +1282,55 @@ function Cactus:MakeWindow(cfg)
         if toMorph and Cactus.ShowLauncher then
             Window.Morphing = true
             fadeGroup(shell, 0.3, 1, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
-            play(uiScale, 0.3, {Scale = activeScale * 0.8}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+            play(uiScale, 0.3, {Scale=activeScale * 0.8}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
             task.delay(0.32, function()
                 if mine ~= closeToken then return end
                 shell.Visible = false restoreGroup(shell) Window.Morphing = false
                 showLauncher(true)
-                play(launcher, 0.4, {BackgroundTransparency = 0})
-                play(launcherStroke, 0.4, {Transparency = 0.55})
-                play(launcherTitle, 0.35, {TextTransparency = 0})
+                play(launcher, 0.4, {BackgroundTransparency=0})
+                play(launcherStroke, 0.4, {Transparency=0.55})
+                play(launcherTitle, 0.35, {TextTransparency=0})
             end)
         else
-            local tw = play(uiScale, 0.22, {Scale = activeScale * 0.9}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+            after(play(uiScale, 0.22, {Scale=activeScale * 0.9}, Enum.EasingStyle.Quint, Enum.EasingDirection.In), function() if Window.Hidden and mine == closeToken then shell.Visible = false end end)
             fadeGroup(shell, 0.22, 1, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-            after(tw, function() if Window.Hidden and mine == closeToken then shell.Visible = false end end)
         end
-        play(CactusBlur, 0.35, {Size = 0})
+        play(CactusBlur, 0.35, {Size=0})
     end
     Window.Show = function() show(false) end
     Window.Hide = function() hide(true) end
     function Window:Toggle() if Window.Morphing then return end if Window.Hidden then show(true) else hide(true) end end
     function Window:SelectTab(target, instant) return TabImpl.select(Window, target, instant) end
 
+    -- ⚡ THE FIX — Window:AddTab was missing entirely
+    function Window:AddTab(tcfg)
+        if type(tcfg) == "string" then tcfg = {Name = tcfg} end
+        if type(tcfg) ~= "table" then tcfg = {Name = "Tab"} end
+        return TabImpl.make(Window, tcfg)
+    end
+
+    launcher.InputEnded:Connect(function(input) if isPointer(input) then show(true) end end)
     closeBtn.Activated:Connect(function() hide(true) end)
     minBtn.Activated:Connect(function() hide(true) end)
     keep(UserInputService.InputBegan:Connect(function(input, gpe)
         if gpe or activeBindCapture then return end
         local k = Window.ToggleKey
         if not k then return end
-        local hit = (k.EnumType == Enum.KeyCode and input.KeyCode == k) or (k.EnumType == Enum.UserInputType and input.UserInputType == k)
-        if hit then Window:Toggle() end
+        if (k.EnumType == Enum.KeyCode and input.KeyCode == k) or (k.EnumType == Enum.UserInputType and input.UserInputType == k) then
+            Window:Toggle()
+        end
     end))
-
     makeDraggable({grabStrip}, shell, {
         smoothing = 28,
         clamp = function(topLeft)
-            local v = viewport() local s = shell.AbsoluteSize
+            local v, s = viewport(), shell.AbsoluteSize
             return Vector2.new(math.clamp(topLeft.X, 4, math.max(4, v.X - s.X - 4)), math.clamp(topLeft.Y, 4, math.max(4, v.Y - s.Y - 4)))
         end,
     })
 
-    Window._parts = {
-        shell=shell, winCard=winCard, winClip=winClip, header=header, sidebar=sidebar, sideBg=sideBg,
-        contentWrap=contentWrap, content=content, tabScroll=tabScroll, uiScale=uiScale, applyScale=applyScale,
-        topH=topH, mobile=mobile, searchIndex=searchIndex, baseW=baseW, baseH=baseH, launcher=launcher,
-        searchBox=searchBox, sText=sText, resizeGrip=resizeGrip, playerPill=playerPill,
-    }
+    Window._parts = {shell=shell, winCard=winCard, winClip=winClip, header=header, sidebar=sidebar,
+        contentWrap=contentWrap, content=content, tabScroll=tabScroll, uiScale=uiScale, baseW=baseW, baseH=baseH,
+        topH=topH, mobile=mobile, launcher=launcher, searchBox=searchBox, sText=sText, resizeGrip=resizeGrip}
 
     if not Cactus.ShowLauncher then launcher.Visible = false end
     if not Cactus.ShowResize then resizeGrip.Visible = false end
@@ -1426,12 +1338,18 @@ function Cactus:MakeWindow(cfg)
     if not Cactus.ShowClose then closeBtn.Visible = false end
     if not Cactus.ShowSearch then searchBox.Visible = false end
 
-    if Hooks.attach then Hooks.attach(Window)
-    else Hooks._pending = Hooks._pending or {} Hooks._pending[#Hooks._pending + 1] = Window end
+    -- Auto-init + auto-show on the next frame (after caller adds all tabs/elements)
+    task.defer(function()
+        if not Cactus._ready then Cactus:Init() end
+        if Cactus.AutoShow ~= false and Window.Hidden and not Window.Morphing then show(false) end
+    end)
+
     return Window
 end
 
+-- ============================================================
 -- ELEMENT FACTORY
+-- ============================================================
 ElementFactory = function(Window, Tab, parent, sectionName)
     local P = Window._parts local mobile = P.mobile
     local rowH = mobile and 48 or 44
@@ -1443,52 +1361,52 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         bind(bg, "BackgroundColor3", "Surface") bg.BackgroundTransparency = 0.06
         round(bg, 10)
         local stroke = outline(bg, "Stroke", 1, 0.55)
-        c:SetAttribute("_bg", bg)
-        c:SetAttribute("_stroke", stroke)
         if hover ~= false then
-            bg.MouseEnter = nil
-            c.MouseEnter:Connect(function() play(bg, 0.18, {BackgroundTransparency = 0.02}) play(stroke, 0.18, {Transparency = 0.35}) end)
-            c.MouseLeave:Connect(function() play(bg, 0.22, {BackgroundTransparency = 0.06}) play(stroke, 0.22, {Transparency = 0.55}) end)
+            c.MouseEnter:Connect(function() play(bg, 0.18, {BackgroundTransparency=0.02}) play(stroke, 0.18, {Transparency=0.35}) end)
+            c.MouseLeave:Connect(function() play(bg, 0.22, {BackgroundTransparency=0.06}) play(stroke, 0.22, {Transparency=0.55}) end)
         end
-        task.delay(0.01, function() if c.Parent then play(c, 0.32, {GroupTransparency = 0}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out) end end)
+        task.delay(0.01, function() if c.Parent then play(c, 0.32, {GroupTransparency=0}, Enum.EasingStyle.Quart) end end)
         return c
     end
-
     local function nameLabel(c, text, size)
-        local lbl = tx("TextLabel", {Text=tostring(text), TextSize=13, Size=size, Position=UDim2.fromOffset(16, 0), TextXAlignment=Enum.TextXAlignment.Left, TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=16, Parent=c}, 2)
-        return lbl
+        return tx("TextLabel", {Text=tostring(text), TextSize=13, Size=size, Position=UDim2.fromOffset(16, 0), TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=16, Parent=c}, 2)
     end
-
     local function decorate(obj, c, o, kind)
-        obj.Flag = o.Flag
+        obj.Flag = o.Flag obj._Kind = kind obj._Card = c
         obj.Locked = false
         function obj:IsLocked() return obj.Locked == true end
         function obj:SetLocked(v) obj.Locked = v and true or false return obj end
-        obj._Kind = kind
         return obj
     end
-
     local function register(flag, obj, o, get, set)
         if not flag then return end
         registerFlag(flag, {get=get, set=set, save=o.Save ~= false, obj=obj})
         Cactus.Flags[flag] = get
     end
-
     local function fail(c, label, err)
         shake(c)
         Cactus:MakeNotification({Name=label.." failed", Content=errorText(err), Type="Error", Time=4})
     end
 
-    -- SLIDER
+    local function numFormat(v, step, suffix)
+        local s
+        if step < 1 then
+            local frac = (tostring(step):gsub("^0%.", "")) local places = math.min(3, math.max(1, #frac))
+            s = string.format("%."..places.."f", v) s = (s:gsub("0+$","")) s = (s:gsub("%.$",""))
+        else s = tostring(math.floor(v + 0.5)) end
+        if suffix and suffix ~= "" then return s.." "..suffix end return s
+    end
+    local function snapTo(v, step, min) if step <= 0 then return v end return min + math.floor((v - min) / step + 0.5) * step end
+
+    -- ============ SLIDER ============
     function E:AddSlider(o)
         o = o or {}
         local label = tostring(o.Name or "Slider")
         local min, max = tonumber(o.Min) or 0, tonumber(o.Max) or 100
         if max <= min then max = min + 1 end
-        local step = tonumber(o.Increment) or 1
-        local suffix = o.ValueName or ""
+        local step = tonumber(o.Increment) or 1 local suffix = o.ValueName or ""
         local c = card(mobile and 62 or 60, true)
-        local nm = nameLabel(c, label, UDim2.new(0.55, 0, 0, 22)) nm.Position = UDim2.fromOffset(16, 8)
+        local nm = nameLabel(c, label, UDim2.new(0.55,0,0,22)) nm.Position = UDim2.fromOffset(16,8)
         local valBox = tx("TextBox", {AnchorPoint=Vector2.new(1,0), Position=UDim2.new(1,-16,0,8), Size=UDim2.new(0.45,0,0,22), TextSize=12, TextXAlignment=Enum.TextXAlignment.Right, ZIndex=16, Parent=c}, 3, "Text")
         valBox.ClearTextOnFocus = true
         local rail = mk("TextButton", {Position=UDim2.new(0,16,1,mobile and -22 or -20), Size=UDim2.new(1,-32,0,mobile and 12 or 10), ZIndex=16, Parent=c})
@@ -1499,7 +1417,7 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         local value = math.clamp(tonumber(o.Default) or min, min, max)
         local obj = {Value=value}
         local function fracOf(v) return math.clamp((v - min) / (max - min), 0, 1) end
-        local function draw(frac) fillBar.Size = UDim2.new(frac,0,1,0) knob.Position = UDim2.new(frac,0,0.5,0) end
+        local function draw(f) fillBar.Size = UDim2.new(f,0,1,0) knob.Position = UDim2.new(f,0,0.5,0) end
         local firer = makeFirer(function() return obj.Value end, function(v) local ok, err = pcall(o.Callback or function() end, v) if not ok then fail(c, label, err) end end)
         local function commit(v, silent)
             v = math.clamp(snapTo(v, step, min), min, max)
@@ -1509,25 +1427,23 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         end
         function obj:Set(v, silent) commit(tonumber(v) or min, silent) end
         function obj:Get() return obj.Value end
-        local function fromX(x) local rel = (x - rail.AbsolutePosition.X) / math.max(rail.AbsoluteSize.X, 1) commit(min + (max - min) * math.clamp(rel, 0, 1)) end
-        local railDragging = false
+        local function fromX(x) commit(min + (max - min) * math.clamp((x - rail.AbsolutePosition.X) / math.max(rail.AbsoluteSize.X,1), 0, 1)) end
+        local dragging = false
         rail.InputBegan:Connect(function(input)
-            if not isPointer(input) then return end
-            if obj:IsLocked() then return end
-            railDragging = true fromX(input.Position.X)
-            play(knob, 0.15, {Size = UDim2.fromOffset(mobile and 20 or 16, mobile and 20 or 16)})
+            if not isPointer(input) or obj:IsLocked() then return end
+            dragging = true fromX(input.Position.X)
+            play(knob, 0.15, {Size=UDim2.fromOffset(mobile and 20 or 16, mobile and 20 or 16)})
         end)
         keep(UserInputService.InputChanged:Connect(function(input)
-            if not railDragging then return end
+            if not dragging then return end
             local isMouse = input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
             local isTouch = input.UserInputType == Enum.UserInputType.Touch
-            if not isMouse and not isTouch then return end
-            fromX(input.Position.X)
+            if isMouse or isTouch then fromX(input.Position.X) end
         end))
         keep(UserInputService.InputEnded:Connect(function(input)
-            if not railDragging then return end
+            if not dragging then return end
             if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
-            railDragging = false play(knob, 0.25, {Size = UDim2.fromOffset(mobile and 16 or 12, mobile and 16 or 12)})
+            dragging = false play(knob, 0.25, {Size=UDim2.fromOffset(mobile and 16 or 12, mobile and 16 or 12)})
         end))
         valBox.FocusLost:Connect(function() local n = tonumber(valBox.Text:match("-?%d+%.?%d*")) if n then obj:Set(n) else valBox.Text = numFormat(obj.Value, step, suffix) end end)
         register(o.Flag, obj, o, function() return obj.Value end, function(v) obj:Set(v, true) end)
@@ -1537,33 +1453,30 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         return obj
     end
 
-    -- TEXTBOX
+    -- ============ TEXTBOX ============
     function E:AddTextbox(o)
         o = o or {}
         local label = tostring(o.Name or "Textbox")
         local c = card(rowH, true)
         nameLabel(c, label, UDim2.new(0.42, 0, 1, 0))
-        local box = tx("TextBox", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-12,0.5,0), Size=UDim2.new(0.52,-6,0,30), Text=tostring(o.Default or ""), PlaceholderText=o.Placeholder or "type here", TextSize=12, TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=16, Parent=c}, 2)
+        local box = tx("TextBox", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-12,0.5,0), Size=UDim2.new(0.52,-6,0,30), Text=tostring(o.Default or ""), PlaceholderText=o.Placeholder or "type here", TextSize=12, ZIndex=16, Parent=c}, 2)
         bind(box, "BackgroundColor3", "Elevated") box.BackgroundTransparency = 0 round(box, 6) inset(box, 0, 10, 0, 10)
         local ring = outline(box, "Accent", 1.4, 1)
-        box.Focused:Connect(function() play(ring, 0.15, {Transparency = 0.1}) end)
+        box.Focused:Connect(function() play(ring, 0.15, {Transparency=0.1}) end)
         local obj = {Value=box.Text}
         local firer = makeFirer(function() return obj.Value end, function(v) local ok, err = pcall(o.Callback or function() end, v) if not ok then fail(c, label, err) end end)
         box.FocusLost:Connect(function()
-            play(ring, 0.2, {Transparency = 1})
+            play(ring, 0.2, {Transparency=1})
             obj.Value = box.Text firer.Sync(nil) firer.Fire() queueSave()
             if o.TextDisappear then box.Text = "" end
         end)
-        function obj:Set(v, silent)
-            box.Text = tostring(v) obj.Value = box.Text
-            if silent then firer.Sync(obj.Value) else firer.Sync(nil) firer.Fire() queueSave() end
-        end
+        function obj:Set(v, silent) box.Text = tostring(v) obj.Value = box.Text if silent then firer.Sync(obj.Value) else firer.Sync(nil) firer.Fire() queueSave() end end
         function obj:Get() return obj.Value end
         register(o.Flag, obj, o, function() return obj.Value end, function(v) obj:Set(v, true) end)
         return decorate(obj, c, o, "Textbox")
     end
 
-    -- KEYBIND
+    -- ============ KEYBIND ============
     function E:AddBind(o)
         o = o or {}
         local label = tostring(o.Name or "Keybind")
@@ -1572,14 +1485,10 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         local chip = tx("TextButton", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-14,0.5,0), Size=UDim2.fromOffset(56,26), TextSize=12, TextXAlignment=Enum.TextXAlignment.Center, ZIndex=16, Parent=c}, 3)
         bind(chip, "BackgroundColor3", "Elevated") chip.BackgroundTransparency = 0 round(chip, 6)
         local obj = {Value=o.Default, Binding=false, Locked=false}
-        function obj:IsLocked() return obj.Locked == true end
-        function obj:SetLocked(v) obj.Locked = v and true or false return obj end
         local banned = {[Enum.KeyCode.Unknown]=true, [Enum.KeyCode.Return]=true, [Enum.KeyCode.Tab]=true}
         local function refresh()
-            local t = obj.Binding and "..." or (obj.Value and keyText(obj.Value) or "None")
-            chip.Text = t local w = math.max(50, #t * 8 + 22)
-            play(chip, 0.25, {Size = UDim2.fromOffset(w, 26)}, Enum.EasingStyle.Back)
-            if kbVisible then kbRebuild() end
+            chip.Text = obj.Binding and "..." or (obj.Value and keyText(obj.Value) or "None")
+            play(chip, 0.25, {Size=UDim2.fromOffset(math.max(50, #chip.Text * 8 + 22), 26)}, Enum.EasingStyle.Back)
         end
         function obj:Set(k, silent)
             if typeof(k) == "string" then k = Enum.KeyCode[k] or Enum.UserInputType[k] or nil end
@@ -1591,10 +1500,11 @@ ElementFactory = function(Window, Tab, parent, sectionName)
             end
         end
         function obj:Get() return obj.Value end
+        function obj:IsLocked() return obj.Locked == true end
+        function obj:SetLocked(v) obj.Locked = v and true or false return obj end
         chip.InputBegan:Connect(function(input)
-            if not isPointer(input) then return end
-            if obj:IsLocked() then return end
-            if activeBindCapture and activeBindCapture ~= obj then activeBindCapture.Binding = false activeBindCapture = nil end
+            if not isPointer(input) or obj:IsLocked() then return end
+            if activeBindCapture and activeBindCapture ~= obj then activeBindCapture.Binding = false end
             activeBindCapture = obj obj.Binding = true refresh()
         end)
         keep(UserInputService.InputBegan:Connect(function(input, gpe)
@@ -1612,18 +1522,14 @@ ElementFactory = function(Window, Tab, parent, sectionName)
                 task.spawn(function() local ok, err = pcall(o.Callback or function() end, true) if not ok then fail(c, label, err) end end)
             end
         end))
-        register(o.Flag, obj, o, function() return obj.Value end, function(v)
-            obj:Set(v, true)
-            if type(o.OnChange) == "function" then local ok, err = pcall(o.OnChange, obj.Value) if not ok then Cactus:MakeNotification({Name=label.." bind", Content=errorText(err), Type="Warning", Time=4}) end end
-        end)
+        register(o.Flag, obj, o, function() return obj.Value end, function(v) obj:Set(v, true) end)
         decorate(obj, c, o, "Keybind")
-        kbEntries[#kbEntries + 1] = {name=label, get=function() return obj.Value end}
         obj:Set(o.Default, true)
         return obj
     end
     E.AddKeybind = E.AddBind
 
-    -- DROPDOWN
+    -- ============ DROPDOWN ============
     local function buildDropdown(o, multi)
         o = o or {}
         local label = tostring(o.Name or (multi and "Multi Select" or "Dropdown"))
@@ -1631,52 +1537,67 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         local header = mk("TextButton", {Size=UDim2.new(1,0,0,rowH), BackgroundTransparency=1, ZIndex=25, Parent=c})
         nameLabel(header, label, UDim2.new(0.45, 0, 1, 0))
         local valLbl = tx("TextLabel", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-38,0.5,0), Size=UDim2.new(0.5,-46,1,0), TextXAlignment=Enum.TextXAlignment.Right, TextTruncate=Enum.TextTruncate.AtEnd, TextSize=12, ZIndex=15, Parent=header}, 3, "Sub")
-        local arrow = makeIcon(header, "chevron-down", 14, "Sub", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-14,0.5,0), ZIndex=15})
+        local arrow = makeIcon(header, "chevron-down", 14, "Sub", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-14,0.5,0)})
         arrow.Image.ZIndex = 15 arrow.Glyph.ZIndex = 15
         local listFrame = mk("CanvasGroup", {Name="List", Position=UDim2.fromOffset(8, rowH + 4), Size=UDim2.new(1,-16,0,0), BackgroundTransparency=1, ClipsDescendants=true, ZIndex=24, Parent=c, GroupTransparency=1})
-        local listScroll = mk("ScrollingFrame", {Size=UDim2.new(1,0,1,0), BackgroundTransparency=1, ScrollBarThickness=3, ScrollBarImageTransparency=0.35, CanvasSize=UDim2.new(), AutomaticCanvasSize=Enum.AutomaticSize.Y, ScrollingDirection=Enum.ScrollingDirection.Y, ElasticBehavior=Enum.ElasticBehavior.Never, ZIndex=24, Parent=listFrame})
+        local listScroll = mk("ScrollingFrame", {Size=UDim2.new(1,0,1,0), BackgroundTransparency=1, ScrollBarThickness=3, CanvasSize=UDim2.new(), AutomaticCanvasSize=Enum.AutomaticSize.Y, ScrollingDirection=Enum.ScrollingDirection.Y, ZIndex=24, Parent=listFrame})
         bind(listScroll, "ScrollBarImageColor3", "Accent")
         stack(listScroll, 2) inset(listScroll, 4, 4, 4, 4)
         local obj = {Options=o.Options or {}, Value=multi and {} or nil, IsOpen=false}
-        local firer local rows = {}
+        local firer, rows = nil, {}
         local function selected(opt) if multi then return obj.Value[opt] == true end return obj.Value == opt end
         local function orderedSelection() local out = {} for _, opt in ipairs(obj.Options) do if obj.Value[opt] then out[#out + 1] = opt end end return out end
         local function summary()
-            if multi then local list = orderedSelection() if #list == 0 then return "None" end if #list <= 2 then return table.concat(list, ", ") end return #list .. " selected" end
+            if multi then
+                local list = orderedSelection()
+                if #list == 0 then return "None" end
+                if #list <= 2 then return table.concat(list, ", ") end
+                return #list .. " selected"
+            end
             return obj.Value ~= nil and tostring(obj.Value) or "None"
         end
         local function current() if multi then return orderedSelection() end return obj.Value end
-        firer = makeFirer(function() if multi then return table.concat(orderedSelection(), "\0") end return obj.Value end, function() local ok, err = pcall(o.Callback or function() end, current()) if not ok then fail(c, label, err) end end)
-        local function restyle() valLbl.Text = summary() for opt, r in pairs(rows) do if r.btn.Parent then local on = selected(opt) play(r.btn, 0.15, {BackgroundTransparency = on and 0.9 or 1}) play(r.check, 0.15, {ImageTransparency = on and 0 or 1}) r.label.TextColor3 = on and Pal.Text or Pal.Sub end end end
+        firer = makeFirer(function() if multi then return table.concat(orderedSelection(), "\0") end return obj.Value end,
+            function() local ok, err = pcall(o.Callback or function() end, current()) if not ok then fail(c, label, err) end end)
+        local function restyle()
+            valLbl.Text = summary()
+            for opt, r in pairs(rows) do
+                if r.btn.Parent then
+                    local on = selected(opt)
+                    play(r.btn, 0.15, {BackgroundTransparency = on and 0.9 or 1})
+                    play(r.check, 0.15, {ImageTransparency = on and 0 or 1})
+                    r.label.TextColor3 = on and Pal.Text or Pal.Sub
+                end
+            end
+        end
+        -- Smooth: panel size, list size, and GroupTransparency all share the same duration
         local function layoutList()
-            local visible = 0
-            for _, r in pairs(rows) do if r.btn.Visible then visible = visible + 1 end end
+            local visible = 0 for _, r in pairs(rows) do if r.btn.Visible then visible = visible + 1 end end
             local h = math.min(visible * 32 + 8, 200)
             local dur = 0.24
             local targetCardH = rowH + (obj.IsOpen and (h + 8) or 0)
             if obj.IsOpen then
                 listFrame.GroupTransparency = 1
-                play(listFrame, dur, {Size = UDim2.new(1,-16,0,h), GroupTransparency = 0}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                play(listFrame, dur, {Size=UDim2.new(1,-16,0,h), GroupTransparency=0}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
             else
-                play(listFrame, dur, {Size = UDim2.new(1,-16,0,0), GroupTransparency = 1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+                play(listFrame, dur, {Size=UDim2.new(1,-16,0,0), GroupTransparency=1}, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
             end
-            play(c, dur, {Size = UDim2.new(1,0,0,targetCardH)}, Enum.EasingStyle.Quart, obj.IsOpen and Enum.EasingDirection.Out or Enum.EasingDirection.In)
+            play(c, dur, {Size=UDim2.new(1,0,0,targetCardH)}, Enum.EasingStyle.Quart, obj.IsOpen and Enum.EasingDirection.Out or Enum.EasingDirection.In)
             play(arrow.Image, dur * 0.9, {Rotation = obj.IsOpen and 180 or 0})
             play(arrow.Glyph, dur * 0.9, {Rotation = obj.IsOpen and 180 or 0})
         end
         local function rebuildRows()
             for _, r in pairs(rows) do r.btn:Destroy() end rows = {}
             for i, opt in ipairs(obj.Options) do
-                local b = mk("TextButton", {Size=UDim2.new(1,0,0,32), BackgroundColor3=Color3.new(1,1,1), BackgroundTransparency=1, LayoutOrder=i, ZIndex=25, Parent=listScroll})
+                local b = mk("TextButton", {Size=UDim2.new(1,0,0,32), BackgroundTransparency=1, LayoutOrder=i, ZIndex=25, Parent=listScroll})
                 round(b, 6)
                 local l = tx("TextLabel", {Text=tostring(opt), TextSize=12, Position=UDim2.fromOffset(12,0), Size=UDim2.new(1,-44,1,0), TextTruncate=Enum.TextTruncate.AtEnd, ZIndex=26, Parent=b}, 2, "Sub")
-                local ck = makeIcon(b, "check", 15, "Accent", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-12,0.5,0), ZIndex=26})
+                local ck = makeIcon(b, "check", 15, "Accent", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-12,0.5,0)})
                 ck.Image.ZIndex = 26 ck.Glyph.ZIndex = 26
                 ck.Image.ImageTransparency = selected(opt) and 0 or 1
-                ck.Glyph.TextTransparency = selected(opt) and 0 or 1
                 rows[opt] = {btn=b, label=l, check=ck.Image}
-                b.MouseEnter:Connect(function() if not selected(opt) then play(b, 0.12, {BackgroundTransparency = 0.92}) end end)
-                b.MouseLeave:Connect(function() if not selected(opt) then play(b, 0.18, {BackgroundTransparency = 1}) end end)
+                b.MouseEnter:Connect(function() if not selected(opt) then play(b, 0.12, {BackgroundTransparency=0.92}) end end)
+                b.MouseLeave:Connect(function() if not selected(opt) then play(b, 0.18, {BackgroundTransparency=1}) end end)
                 b.InputBegan:Connect(function(input)
                     if not isPointer(input) then return end
                     if multi then
@@ -1696,9 +1617,7 @@ ElementFactory = function(Window, Tab, parent, sectionName)
             if multi then
                 obj.Value = {}
                 if type(v) == "table" then for _, item in ipairs(v) do obj.Value[item] = true end end
-            else
-                obj.Value = v
-            end
+            else obj.Value = v end
             restyle()
             if not silent then firer.Sync(nil) firer.Fire() queueSave() end
         end
@@ -1706,8 +1625,7 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         function obj:IsLocked() return obj.Locked == true end
         function obj:SetLocked(v) obj.Locked = v and true or false return obj end
         function obj:Refresh() rebuildRows() restyle() end
-        function obj:Select(opt) obj:Set(opt) end
-        header.InputBegan:Connect(function(input) if not isPointer(input) then return end obj:Toggle() end)
+        header.InputBegan:Connect(function(input) if isPointer(input) then obj:Toggle() end end)
         register(o.Flag, obj, o, function() return current() end, function(v) obj:Set(v, true) end)
         decorate(obj, c, o, multi and "MultiDropdown" or "Dropdown")
         rebuildRows() restyle()
@@ -1718,31 +1636,31 @@ ElementFactory = function(Window, Tab, parent, sectionName)
     E.AddMultiSelect = E.AddMultiDropdown
     E.AddDropdownSelect = E.AddDropdown
 
-    -- TOGGLE
+    -- ============ TOGGLE ============
     function E:AddToggle(o)
         o = o or {}
         local label = tostring(o.Name or "Toggle")
         local c = card(rowH, true)
         nameLabel(c, label, UDim2.new(1,-90,1,0))
-        local knobTrack = mk("TextButton", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-14,0.5,0), Size=UDim2.fromOffset(46,24), ZIndex=16, Parent=c})
-        round(knobTrack, 12) bind(knobTrack, "BackgroundColor3", "Elevated") knobTrack.BackgroundTransparency = 0
-        local fill = mk("Frame", {Size=UDim2.fromScale(0,1), BackgroundColor3=Pal.Accent, ZIndex=17, Parent=knobTrack}) round(fill, 12)
-        local knob = mk("Frame", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.new(0,12,0.5,0), Size=UDim2.fromOffset(18,18), BackgroundColor3=Color3.new(1,1,1), ZIndex=18, Parent=knobTrack})
+        local track = mk("TextButton", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-14,0.5,0), Size=UDim2.fromOffset(46,24), ZIndex=16, Parent=c})
+        round(track, 12) bind(track, "BackgroundColor3", "Elevated") track.BackgroundTransparency = 0
+        local fill = mk("Frame", {Size=UDim2.fromScale(0,1), BackgroundColor3=Pal.Accent, ZIndex=17, Parent=track}) round(fill, 12)
+        local knob = mk("Frame", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.new(0,12,0.5,0), Size=UDim2.fromOffset(18,18), BackgroundColor3=Color3.new(1,1,1), ZIndex=18, Parent=track})
         round(knob, 9)
         local obj = {Value = o.Default == true}
         local firer = makeFirer(function() return obj.Value end, function(v) local ok, err = pcall(o.Callback or function() end, v) if not ok then fail(c, label, err) end end)
         local function draw(animated)
-            local targetFill = obj.Value and 1 or 0
-            local targetPos = obj.Value and 0.86 or 0.14
-            local targetColor = obj.Value and Pal.Accent or Pal.Elevated
+            local tFill = obj.Value and 1 or 0
+            local tPos  = obj.Value and 0.86 or 0.14
+            local tCol  = obj.Value and Pal.Accent or Pal.Elevated
             if animated then
-                play(fill, 0.28, {Size = UDim2.fromScale(targetFill, 1)}, Enum.EasingStyle.Quart)
-                play(knob, 0.32, {Position = UDim2.new(targetPos, 0, 0.5, 0)}, Enum.EasingStyle.Back)
-                play(knobTrack, 0.28, {BackgroundColor3 = targetColor}, Enum.EasingStyle.Quart)
+                play(fill, 0.28, {Size = UDim2.fromScale(tFill, 1)}, Enum.EasingStyle.Quart)
+                play(knob, 0.32, {Position = UDim2.new(tPos, 0, 0.5, 0)}, Enum.EasingStyle.Back)
+                play(track, 0.28, {BackgroundColor3 = tCol}, Enum.EasingStyle.Quart)
             else
-                fill.Size = UDim2.fromScale(targetFill, 1)
-                knob.Position = UDim2.new(targetPos, 0, 0.5, 0)
-                knobTrack.BackgroundColor3 = targetColor
+                fill.Size = UDim2.fromScale(tFill, 1)
+                knob.Position = UDim2.new(tPos, 0, 0.5, 0)
+                track.BackgroundColor3 = tCol
             end
         end
         function obj:Set(v, silent)
@@ -1754,18 +1672,14 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         function obj:Get() return obj.Value end
         function obj:IsLocked() return obj.Locked == true end
         function obj:SetLocked(v) obj.Locked = v and true or false return obj end
-        knobTrack.InputBegan:Connect(function(input)
-            if not isPointer(input) then return end
-            if obj:IsLocked() then return end
-            obj:Set(not obj.Value)
-        end)
+        track.InputBegan:Connect(function(input) if isPointer(input) and not obj:IsLocked() then obj:Set(not obj.Value) end end)
         register(o.Flag, obj, o, function() return obj.Value end, function(v) obj:Set(v, true) end)
         decorate(obj, c, o, "Toggle")
         draw(false)
         return obj
     end
 
-    -- BUTTON
+    -- ============ BUTTON ============
     function E:AddButton(o)
         o = o or {}
         local label = tostring(o.Name or "Button")
@@ -1773,30 +1687,30 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         local c = mk("CanvasGroup", {Size=UDim2.new(1,0,0,h), BackgroundTransparency=1, GroupTransparency=1, ZIndex=15, Parent=parent})
         local bg = mk("Frame", {Size=UDim2.fromScale(1,1), ZIndex=15, Parent=c}) round(bg, 10)
         if o.Primary ~= false then
-            bind(bg, "BackgroundColor3", "Accent")
-            accentGradient(bg, 30)
+            bind(bg, "BackgroundColor3", "Accent") accentGradient(bg, 30)
         else
             bind(bg, "BackgroundColor3", "Surface") bg.BackgroundTransparency = 0.06
         end
         local stroke = outline(bg, "Stroke", 1, 0.4)
         local lbl = tx("TextLabel", {Text=label, TextSize=13, Size=UDim2.fromScale(1,1), TextXAlignment=Enum.TextXAlignment.Center, ZIndex=16, Parent=bg}, 3)
-        if o.Primary ~= false then lbl.TextColor3 = onAccent() else bind(lbl, "TextColor3", "Text") end
+        if o.Primary ~= false then lbl.TextColor3 = onAccent() end
         local scale = mk("UIScale", {Scale=1, Parent=c})
-        bg.MouseEnter:Connect(function() play(scale, 0.18, {Scale = 1.03}, Enum.EasingStyle.Quart) play(stroke, 0.18, {Transparency = 0.1}) end)
-        bg.MouseLeave:Connect(function() play(scale, 0.22, {Scale = 1}, Enum.EasingStyle.Quart) play(stroke, 0.22, {Transparency = 0.4}) end)
-        bg.MouseButton1Down:Connect(function() play(scale, 0.08, {Scale = 0.97}) end)
-        bg.MouseButton1Up:Connect(function() play(scale, 0.22, {Scale = 1.03}, Enum.EasingStyle.Back) end)
-        local btn = mk("TextButton", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, Text="", ZIndex=17, Parent=bg})
+        bg.MouseEnter:Connect(function() play(scale, 0.18, {Scale=1.03}, Enum.EasingStyle.Quart) play(stroke, 0.18, {Transparency=0.1}) end)
+        bg.MouseLeave:Connect(function() play(scale, 0.22, {Scale=1}, Enum.EasingStyle.Quart) play(stroke, 0.22, {Transparency=0.4}) end)
+        bg.MouseButton1Down:Connect(function() play(scale, 0.08, {Scale=0.97}) end)
+        bg.MouseButton1Up:Connect(function() play(scale, 0.22, {Scale=1.03}, Enum.EasingStyle.Back) end)
+        local btn = mk("TextButton", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ZIndex=17, Parent=bg})
         btn.Activated:Connect(function()
             if o.Confirm then
                 Cactus:Dialog({Title=o.ConfirmTitle or label, Content=o.Confirm, Buttons={
-                    {Name="Cancel"}, {Name="Confirm", Primary=true, Danger=o.Danger, Callback=function() if o.Callback then task.spawn(o.Callback) end end}
+                    {Name="Cancel"},
+                    {Name="Confirm", Primary=true, Danger=o.Danger, Callback=function() if o.Callback then task.spawn(o.Callback) end end},
                 }})
-            else
-                if o.Callback then task.spawn(function() local ok, err = pcall(o.Callback) if not ok then fail(c, label, err) end end) end
+            elseif o.Callback then
+                task.spawn(function() local ok, err = pcall(o.Callback) if not ok then fail(c, label, err) end end)
             end
         end)
-        task.delay(0.01, function() if c.Parent then play(c, 0.32, {GroupTransparency = 0}, Enum.EasingStyle.Quart) end end)
+        task.delay(0.01, function() if c.Parent then play(c, 0.32, {GroupTransparency=0}, Enum.EasingStyle.Quart) end end)
         local obj = {Callback = o.Callback, Label = lbl, Card = c}
         function obj:SetText(t) lbl.Text = tostring(t) end
         function obj:IsLocked() return obj.Locked == true end
@@ -1804,31 +1718,32 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         return obj
     end
 
-    -- LABEL / PARAGRAPH
+    -- ============ LABEL ============
     function E:AddLabel(o)
         o = o or {}
         local c = card(o.Height or (mobile and 44 or 40), false)
-        local lbl = tx("TextLabel", {Text=tostring(o.Name or "Label"), TextSize=13, Size=UDim2.new(1,-32,1,0), Position=UDim2.fromOffset(16,0), TextXAlignment=Enum.TextXAlignment.Left, TextWrapped=true, ZIndex=16, Parent=c}, 2)
+        local lbl = tx("TextLabel", {Text=tostring(o.Name or "Label"), TextSize=13, Size=UDim2.new(1,-32,1,0), Position=UDim2.fromOffset(16,0), TextWrapped=true, ZIndex=16, Parent=c}, 2)
         local obj = {Label = lbl, Card = c}
         function obj:Set(t) lbl.Text = tostring(t) end
-        function obj:SetColor(c) lbl.TextColor3 = c end
+        function obj:SetColor(col) lbl.TextColor3 = col end
         return obj
     end
 
+    -- ============ PARAGRAPH ============
     function E:AddParagraph(o)
         o = o or {}
         local c = card(0, false)
         c.AutomaticSize = Enum.AutomaticSize.Y
         local inner = mk("Frame", {Size=UDim2.new(1,0,0,0), AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1, ZIndex=16, Parent=c})
         inset(inner, 12, 14, 12, 14) stack(inner, 4)
-        local title = tx("TextLabel", {Text=tostring(o.Name or o.Title or "Info"), TextSize=13, LayoutOrder=1, Size=UDim2.new(1,0,0,18), TextXAlignment=Enum.TextXAlignment.Left, ZIndex=16, Parent=inner}, 3)
-        local body = tx("TextLabel", {Text=tostring(o.Content or o.Text or ""), TextSize=12, LayoutOrder=2, Size=UDim2.new(1,0,0,0), AutomaticSize=Enum.AutomaticSize.Y, TextWrapped=true, TextXAlignment=Enum.TextXAlignment.Left, ZIndex=16, Parent=inner}, 1, "Sub")
+        local title = tx("TextLabel", {Text=tostring(o.Name or o.Title or "Info"), TextSize=13, LayoutOrder=1, Size=UDim2.new(1,0,0,18), ZIndex=16, Parent=inner}, 3)
+        local body = tx("TextLabel", {Text=tostring(o.Content or o.Text or ""), TextSize=12, LayoutOrder=2, Size=UDim2.new(1,0,0,0), AutomaticSize=Enum.AutomaticSize.Y, TextWrapped=true, ZIndex=16, Parent=inner}, 1, "Sub")
         local obj = {Title = title, Body = body, Card = c}
         function obj:Set(t) body.Text = tostring(t) end
         return obj
     end
 
-    -- DIVIDER
+    -- ============ DIVIDER ============
     function E:AddDivider(o)
         o = o or {}
         local holder = mk("Frame", {Size=UDim2.new(1,0,0, o.Height or 16), BackgroundTransparency=1, ZIndex=15, Parent=parent})
@@ -1836,13 +1751,12 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         bind(line, "BackgroundColor3", "Divider")
         if o.Text and o.Text ~= "" then
             local lbl = tx("TextLabel", {Text=string.upper(tostring(o.Text)), TextSize=10, AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5), Size=UDim2.new(0, 120, 0, 14), TextXAlignment=Enum.TextXAlignment.Center, ZIndex=16, Parent=holder}, 3, "Sub")
-            bind(lbl, "BackgroundColor3", "Bg") lbl.BackgroundTransparency = 0
-            inset(lbl, 0, 6, 0, 6)
+            bind(lbl, "BackgroundColor3", "Bg") lbl.BackgroundTransparency = 0 inset(lbl, 0, 6, 0, 6)
         end
         return {Card = holder}
     end
 
-    -- COLOR PICKER
+    -- ============ COLOR PICKER (rebuilt: proper SV pad) ============
     function E:AddColorPicker(o)
         o = o or {}
         local label = tostring(o.Name or "Color")
@@ -1850,17 +1764,14 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         nameLabel(c, label, UDim2.new(1,-90,1,0))
         local swatchWrap = mk("TextButton", {AnchorPoint=Vector2.new(1,0.5), Position=UDim2.new(1,-14,0.5,0), Size=UDim2.fromOffset(50,24), ZIndex=16, Parent=c})
         round(swatchWrap, 6)
-        local swatch = mk("Frame", {Size=UDim2.fromScale(1,1), ZIndex=16, Parent=swatchWrap})
-        round(swatch, 6)
-        local swatchStroke = outline(swatch, "Stroke", 1, 0.3)
+        local swatch = mk("Frame", {Size=UDim2.fromScale(1,1), ZIndex=16, Parent=swatchWrap}) round(swatch, 6)
+        outline(swatch, "Stroke", 1, 0.3)
 
         local obj = {Value = o.Default or Color3.fromRGB(255,255,255), Transparency = tonumber(o.Transparency) or 0, Locked = false}
-        local firer = makeFirer(function()
-            return tostring(obj.Value.R)..","..tostring(obj.Value.G)..","..tostring(obj.Value.B)..","..tostring(obj.Transparency)
-        end, function()
-            local ok, err = pcall(o.Callback or function() end, obj.Value, obj.Transparency)
-            if not ok then fail(c, label, err) end
-        end)
+        local firer = makeFirer(
+            function() return tostring(obj.Value.R)..","..tostring(obj.Value.G)..","..tostring(obj.Value.B)..","..tostring(obj.Transparency) end,
+            function() local ok, err = pcall(o.Callback or function() end, obj.Value, obj.Transparency) if not ok then fail(c, label, err) end end
+        )
         local function updateSwatch()
             swatch.BackgroundColor3 = obj.Value
             swatch.BackgroundTransparency = obj.Transparency or 0
@@ -1884,17 +1795,31 @@ ElementFactory = function(Window, Tab, parent, sectionName)
             local container = mk("Frame", {Size=UDim2.new(1,0,0,0), AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1, ZIndex=62, Parent=frame})
             inset(container, 12, 12, 12, 12) stack(container, 10)
 
-            -- SV pad
-            local padWrap = mk("Frame", {Size=UDim2.new(1,0,0,110), BackgroundColor3=Color3.new(1,1,1), LayoutOrder=1, ZIndex=62, Parent=container})
-            round(padWrap, 8)
-            local hueLayer = mk("Frame", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ZIndex=63, Parent=padWrap})
-            round(hueLayer, 8)
-            mk("UIGradient", {Color = ColorSequence.new(Color3.new(1,1,1), obj.Value), Parent = hueLayer})
-            local blackLayer = mk("Frame", {Size=UDim2.fromScale(1,1), BackgroundTransparency=0, BackgroundColor3=Color3.new(0,0,0), ZIndex=64, Parent=padWrap})
-            round(blackLayer, 8)
-            mk("UIGradient", {Rotation = 90, Color = ColorSequence.new(Color3.new(0,0,0), Color3.fromRGB(0,0,0), Color3.new(0,0,0)), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0,0), NumberSequenceKeypoint.new(1,1)}), Parent = blackLayer})
-            local padBorder = outline(padWrap, "Stroke", 1, 0.3)
-            local dot = mk("Frame", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5), Size=UDim2.fromOffset(14,14), BackgroundColor3=Color3.new(1,1,1), ZIndex=66, Parent=padWrap})
+            local h0, s0, v0 = obj.Value:ToHSV()
+            local h, s, v = h0, s0, v0
+            local alpha = obj.Transparency or 0
+
+            -- SV pad: base hue, white→transparent (left→right), transparent→black (top→bottom)
+            local pad = mk("Frame", {Size=UDim2.new(1,0,0,110), BackgroundColor3=Color3.fromHSV(h,1,1), LayoutOrder=1, ZIndex=62, Parent=container})
+            round(pad, 8)
+            local satLayer = mk("Frame", {Size=UDim2.fromScale(1,1), BackgroundColor3=Color3.new(1,1,1), ZIndex=63, Parent=pad})
+            round(satLayer, 8)
+            local satGrad = mk("UIGradient", {Parent=satLayer})
+            satGrad.Color = ColorSequence.new(Color3.new(1,1,1), Color3.new(1,1,1))
+            satGrad.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0),
+                NumberSequenceKeypoint.new(1, 1),
+            })
+            local valLayer = mk("Frame", {Size=UDim2.fromScale(1,1), BackgroundColor3=Color3.new(0,0,0), ZIndex=64, Parent=pad})
+            round(valLayer, 8)
+            local valGrad = mk("UIGradient", {Rotation=90, Parent=valLayer})
+            valGrad.Color = ColorSequence.new(Color3.new(0,0,0), Color3.new(0,0,0))
+            valGrad.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(1, 0),
+            })
+            outline(pad, "Stroke", 1, 0.3)
+            local dot = mk("Frame", {AnchorPoint=Vector2.new(0.5,0.5), Size=UDim2.fromOffset(14,14), BackgroundColor3=Color3.new(1,1,1), ZIndex=66, Parent=pad})
             round(dot, 7) outline(dot, "Text", 2, 0)
 
             -- Hue slider
@@ -1908,136 +1833,102 @@ ElementFactory = function(Window, Tab, parent, sectionName)
                 ColorSequenceKeypoint.new(4/6, Color3.fromRGB(0,0,255)),
                 ColorSequenceKeypoint.new(5/6, Color3.fromRGB(255,0,255)),
                 ColorSequenceKeypoint.new(1, Color3.fromRGB(255,0,0)),
-            }), Parent = hueWrap})
+            }), Parent=hueWrap})
             local hueKnob = mk("Frame", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.new(0,0,0.5,0), Size=UDim2.fromOffset(14,22), BackgroundColor3=Color3.new(1,1,1), ZIndex=64, Parent=hueWrap})
             round(hueKnob, 4) outline(hueKnob, "Stroke", 1.5, 0)
 
             -- Alpha slider
             local alphaWrap = mk("Frame", {Size=UDim2.new(1,0,0,16), LayoutOrder=3, BackgroundColor3=Color3.new(1,1,1), ZIndex=62, Parent=container})
             round(alphaWrap, 8)
-            local alphaLayer = mk("Frame", {Size=UDim2.fromScale(1,1), BackgroundTransparency=0, BackgroundColor3=obj.Value, ZIndex=63, Parent=alphaWrap})
+            local alphaLayer = mk("Frame", {Size=UDim2.fromScale(1,1), BackgroundColor3=obj.Value, ZIndex=63, Parent=alphaWrap})
             round(alphaLayer, 8)
-            mk("UIGradient", {Color = ColorSequence.new(obj.Value, obj.Value), Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0,1), NumberSequenceKeypoint.new(1,0)}), Parent = alphaLayer})
+            local alphaGrad = mk("UIGradient", {Parent=alphaLayer})
+            alphaGrad.Color = ColorSequence.new(obj.Value, obj.Value)
+            alphaGrad.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(1, 0),
+            })
             local alphaKnob = mk("Frame", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.new(0,0,0.5,0), Size=UDim2.fromOffset(14,22), BackgroundColor3=Color3.new(1,1,1), ZIndex=64, Parent=alphaWrap})
             round(alphaKnob, 4) outline(alphaKnob, "Stroke", 1.5, 0)
 
-            -- Hex + preview row
+            -- Hex + preview
             local row = mk("Frame", {Size=UDim2.new(1,0,0,30), BackgroundTransparency=1, LayoutOrder=4, ZIndex=62, Parent=container})
-            local preview = mk("Frame", {Size=UDim2.fromOffset(30,30), BackgroundColor3=obj.Value, BackgroundTransparency=obj.Transparency, ZIndex=63, Parent=row})
+            local preview = mk("Frame", {Size=UDim2.fromOffset(30,30), BackgroundColor3=obj.Value, BackgroundTransparency=alpha, ZIndex=63, Parent=row})
             round(preview, 6) outline(preview, "Stroke", 1, 0.3)
             local hex = tx("TextBox", {Text = string.format("#%02X%02X%02X", math.floor(obj.Value.R*255), math.floor(obj.Value.G*255), math.floor(obj.Value.B*255)),
                 Position = UDim2.fromOffset(40,0), Size = UDim2.new(1,-40,1,0), TextSize=12, ZIndex=63, Parent=row}, 2)
             bind(hex, "BackgroundColor3", "Elevated") hex.BackgroundTransparency = 0
             round(hex, 6) inset(hex, 0, 8, 0, 8)
 
-            local h, s, v = 0, 1, 1
-            do
-                local h0, s0, v0 = obj.Value:ToHSV()
-                h, s, v = h0, s0, v0
-            end
-            local alpha = obj.Transparency or 0
-
             local function refresh()
-                local hueColor = Color3.fromHSV(h, 1, 1)
                 local targetColor = Color3.fromHSV(h, s, v)
-                hueLayer.UIGradient.Color = ColorSequence.new(Color3.new(1,1,1), hueColor)
-                mk_black_gradient = nil
-                blackLayer.UIGradient.Rotation = 90
-                blackLayer.UIGradient.Color = ColorSequence.new(Color3.new(0,0,0), Color3.new(0,0,0))
-                blackLayer.UIGradient.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0,0), NumberSequenceKeypoint.new(1,1)})
+                pad.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
+                dot.Position = UDim2.fromScale(s, 1 - v)
+                hueKnob.Position = UDim2.new(h, 0, 0.5, 0)
                 alphaLayer.BackgroundColor3 = targetColor
-                alphaLayer.UIGradient.Color = ColorSequence.new(targetColor, targetColor)
+                alphaGrad.Color = ColorSequence.new(targetColor, targetColor)
+                alphaKnob.Position = UDim2.new(alpha, 0, 0.5, 0)
                 preview.BackgroundColor3 = targetColor
                 preview.BackgroundTransparency = alpha
-                hueKnob.Position = UDim2.new(h, 0, 0.5, 0)
-                dot.Position = UDim2.fromScale(s, 1 - v)
-                alphaKnob.Position = UDim2.new(alpha, 0, 0.5, 0)
                 hex.Text = string.format("#%02X%02X%02X", math.floor(targetColor.R*255), math.floor(targetColor.G*255), math.floor(targetColor.B*255))
                 obj.Value = targetColor obj.Transparency = alpha
                 swatch.BackgroundColor3 = targetColor
                 swatch.BackgroundTransparency = alpha
             end
+            local function commit() refresh() firer.Sync(nil) firer.Fire() queueSave() end
 
-            local function commit(silent)
-                refresh()
-                if not silent then firer.Sync(nil) firer.Fire() queueSave() end
+            local function bindDrag(handle, axis, callback)
+                local dragging = false
+                handle.InputBegan:Connect(function(input) if isPointer(input) then dragging = true callback(axis == "x" and input.Position.X or input.Position.Y) end end)
+                keep(UserInputService.InputChanged:Connect(function(input)
+                    if not dragging then return end
+                    local isMouse = input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+                    local isTouch = input.UserInputType == Enum.UserInputType.Touch
+                    if isMouse or isTouch then callback(axis == "x" and input.Position.X or input.Position.Y) end
+                end))
+                keep(UserInputService.InputEnded:Connect(function(input)
+                    if not dragging then return end
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+                end))
             end
 
-            -- SV pad input
+            local padBtn = mk("TextButton", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ZIndex=65, Parent=pad})
             local padDrag = false
-            local padBtn = mk("TextButton", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, Text="", ZIndex=65, Parent=padWrap})
-            local function padFromXY(x, y)
-                s = math.clamp((x - padWrap.AbsolutePosition.X) / math.max(padWrap.AbsoluteSize.X, 1), 0, 1)
-                v = 1 - math.clamp((y - padWrap.AbsolutePosition.Y) / math.max(padWrap.AbsoluteSize.Y, 1), 0, 1)
-                commit(false)
-            end
-            padBtn.InputBegan:Connect(function(input) if not isPointer(input) then return end padDrag = true padFromXY(input.Position.X, input.Position.Y) end)
+            padBtn.InputBegan:Connect(function(input)
+                if not isPointer(input) then return end
+                padDrag = true
+                s = math.clamp((input.Position.X - pad.AbsolutePosition.X) / math.max(pad.AbsoluteSize.X, 1), 0, 1)
+                v = 1 - math.clamp((input.Position.Y - pad.AbsolutePosition.Y) / math.max(pad.AbsoluteSize.Y, 1), 0, 1)
+                commit()
+            end)
             keep(UserInputService.InputChanged:Connect(function(input)
                 if not padDrag then return end
                 local isMouse = input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
                 local isTouch = input.UserInputType == Enum.UserInputType.Touch
                 if not isMouse and not isTouch then return end
-                padFromXY(input.Position.X, input.Position.Y)
+                s = math.clamp((input.Position.X - pad.AbsolutePosition.X) / math.max(pad.AbsoluteSize.X, 1), 0, 1)
+                v = 1 - math.clamp((input.Position.Y - pad.AbsolutePosition.Y) / math.max(pad.AbsoluteSize.Y, 1), 0, 1)
+                commit()
             end))
             keep(UserInputService.InputEnded:Connect(function(input)
                 if not padDrag then return end
-                if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
-                padDrag = false
+                if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then padDrag = false end
             end))
 
-            -- Hue input
-            local hueBtn = mk("TextButton", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, Text="", ZIndex=63, Parent=hueWrap})
-            local function hueFromXY(x)
-                h = math.clamp((x - hueWrap.AbsolutePosition.X) / math.max(hueWrap.AbsoluteSize.X, 1), 0, 1)
-                commit(false)
-            end
-            local hueDrag = false
-            hueBtn.InputBegan:Connect(function(input) if not isPointer(input) then return end hueDrag = true hueFromXY(input.Position.X) end)
-            keep(UserInputService.InputChanged:Connect(function(input)
-                if not hueDrag then return end
-                local isMouse = input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-                local isTouch = input.UserInputType == Enum.UserInputType.Touch
-                if not isMouse and not isTouch then return end
-                hueFromXY(input.Position.X)
-            end))
-            keep(UserInputService.InputEnded:Connect(function(input)
-                if not hueDrag then return end
-                if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
-                hueDrag = false
-            end))
-
-            -- Alpha input
-            local alphaBtn = mk("TextButton", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, Text="", ZIndex=63, Parent=alphaWrap})
-            local function alphaFromXY(x)
-                alpha = math.clamp((x - alphaWrap.AbsolutePosition.X) / math.max(alphaWrap.AbsoluteSize.X, 1), 0, 1)
-                commit(false)
-            end
-            local alphaDrag = false
-            alphaBtn.InputBegan:Connect(function(input) if not isPointer(input) then return end alphaDrag = true alphaFromXY(input.Position.X) end)
-            keep(UserInputService.InputChanged:Connect(function(input)
-                if not alphaDrag then return end
-                local isMouse = input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-                local isTouch = input.UserInputType == Enum.UserInputType.Touch
-                if not isMouse and not isTouch then return end
-                alphaFromXY(input.Position.X)
-            end))
-            keep(UserInputService.InputEnded:Connect(function(input)
-                if not alphaDrag then return end
-                if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
-                alphaDrag = false
-            end))
+            bindDrag(mk("TextButton", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ZIndex=63, Parent=hueWrap}), "x", function(x)
+                h = math.clamp((x - hueWrap.AbsolutePosition.X) / math.max(hueWrap.AbsoluteSize.X, 1), 0, 1) commit()
+            end)
+            bindDrag(mk("TextButton", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ZIndex=63, Parent=alphaWrap}), "x", function(x)
+                alpha = math.clamp((x - alphaWrap.AbsolutePosition.X) / math.max(alphaWrap.AbsoluteSize.X, 1), 0, 1) commit()
+            end)
 
             hex.FocusLost:Connect(function()
                 local hexStr = hex.Text:gsub("#","")
                 if #hexStr == 6 then
-                    local r = tonumber(hexStr:sub(1,2), 16)
-                    local g = tonumber(hexStr:sub(3,4), 16)
-                    local b = tonumber(hexStr:sub(5,6), 16)
+                    local r = tonumber(hexStr:sub(1,2), 16) local g = tonumber(hexStr:sub(3,4), 16) local b = tonumber(hexStr:sub(5,6), 16)
                     if r and g and b then
-                        local color = Color3.fromRGB(r, g, b)
-                        local hh, ss, vv = color:ToHSV()
-                        h, s, v = hh, ss, vv
-                        commit(false)
+                        local hh, ss, vv = Color3.fromRGB(r,g,b):ToHSV()
+                        h, s, v = hh, ss, vv commit()
                     end
                 end
             end)
@@ -2046,14 +1937,11 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         end
 
         swatchWrap.InputBegan:Connect(function(input)
-            if not isPointer(input) then return end
-            if obj:IsLocked() then return end
+            if not isPointer(input) or obj:IsLocked() then return end
             Popup.open(swatchWrap, { width = 240, height = 260, build = buildPicker })
         end)
 
-        register(o.Flag, obj, o, function() return obj.Value end, function(v)
-            if typeof(v) == "Color3" then obj:Set(v, true) end
-        end)
+        register(o.Flag, obj, o, function() return obj.Value end, function(v) if typeof(v) == "Color3" then obj:Set(v, true) end end)
         decorate(obj, c, o, "ColorPicker")
         return obj
     end
@@ -2061,19 +1949,17 @@ ElementFactory = function(Window, Tab, parent, sectionName)
     return E
 end
 
--- INIT
+-- ============================================================
+-- PUBLIC METHODS
+-- ============================================================
 function Cactus:Init()
+    if Cactus._ready then return end
     Cactus._ready = true
-    if Cactus.SaveConfig and fsReady() then
-        pcall(function() Cactus:LoadProfile() end)
+    if Cactus.SaveConfig and fsReady() then pcall(function() Cactus:LoadProfile() end) end
+    while #initFires > 0 do
+        local f = table.remove(initFires, 1)
+        pcall(f)
     end
-    for _, f in ipairs(initFires) do pcall(f) end
-    initFires = {}
-    task.spawn(function()
-        for _, w in ipairs(Cactus.Windows) do
-            if Cactus.AutoShow and w.Show then w.Show() end
-        end
-    end)
     Cactus._startAds()
 end
 
@@ -2088,17 +1974,13 @@ function Cactus:Destroy()
     env.CactusLibInstance = nil
 end
 
-function Cactus:SetToggleKey(k)
-    for _, w in ipairs(Cactus.Windows) do w.ToggleKey = k end
-end
-
+function Cactus:SetToggleKey(k) for _, w in ipairs(Cactus.Windows) do w.ToggleKey = k end end
+function Cactus:Show() for _, w in ipairs(Cactus.Windows) do if w.Show then w:Show() end end end
+function Cactus:Hide() for _, w in ipairs(Cactus.Windows) do if w.Hide then w:Hide() end end end
+function Cactus:Toggle() for _, w in ipairs(Cactus.Windows) do if w.Toggle then w:Toggle() end end end
 function Cactus:GetWindow(i) return Cactus.Windows[i or 1] end
 function Cactus:GetWindows() return Cactus.Windows end
 function Cactus:GetFlag(f) return Cactus.Flags[f] and Cactus.Flags[f]() end
-function Cactus:SetFlag(f, v)
-    local ref = flagRefs[f]
-    if ref and ref.set then ref.set(v) end
-end
+function Cactus:SetFlag(f, v) local ref = flagRefs[f] if ref and ref.set then ref.set(v) end end
 
-Cactus.Detect = Detect Cactus.Stat = Stat
 return Cactus
