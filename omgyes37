@@ -1,0 +1,32 @@
+local Cactus = loadstring(game:HttpGet("https://raw.githubusercontent.com/MsDuckiee/libtest/refs/heads/main/omgyes36"))()
+
+local Window = Cactus:MakeWindow({
+    Name = "CactusLib",
+    Subtitle = "Example Loader",
+    Theme = "Dark",
+    ToggleKey = Enum.KeyCode.RightShift
+})
+
+local Main = Window:MakeTab({ Name = "Main", Icon = "home" })
+local Section = Main:AddSection({ Name = "Example" })
+
+Section:AddButton({
+    Name = "Test Button", Icon = "check",
+    Callback = function()
+        Cactus:MakeNotification({Name="CactusLib", Content="Button clicked!", Type="Success", Time=4})
+    end
+})
+
+-- NEW element types available:
+-- Section:AddToggle({ Name, Default, Callback, Flag })
+-- Section:AddSlider({ Name, Min, Max, Default, Increment, ValueName, Callback, Flag })
+-- Section:AddDropdown({ Name, Options, Default, Callback, Flag })
+-- Section:AddMultiDropdown({ Name, Options, Default, Callback, Flag })
+-- Section:AddColorPicker({ Name, Default, Callback, Flag })
+-- Section:AddTextbox({ Name, Default, Placeholder, Callback, Flag })
+-- Section:AddBind({ Name, Default, Callback, Flag })
+-- Section:AddParagraph({ Title, Content })
+-- Section:AddBadge({ Name, Content, Color })
+-- Section:AddDivider()
+
+Cactus:Init()
