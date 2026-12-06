@@ -1,6 +1,12 @@
 --[[
-    CactusLib v3.0.1 - "Glass" Edition (Comprehensive & Fixed)
+    CactusLib v3.1.0 - "Glass" Edition (Pure Library)
     A massive, feature-rich, modern Roblox UI library.
+    
+    Documentation:
+      local Cactus = loadstring(game:HttpGet("YOUR_RAW_URL"))()
+      local Window = Cactus:CreateWindow({...})
+      local Tab = Window:AddTab({...})
+      Tab:AddButton({...})
 ]]
 
 local Players           = game:GetService("Players")
@@ -79,8 +85,8 @@ local Themes = {
     Default = {
         Main = Color3.fromRGB(20, 20, 25),
         Surface = Color3.fromRGB(30, 30, 35),
-        SurfaceAlt = Color3.fromRGB(40, 40, 45), -- FIXED: Added missing SurfaceAlt
-        SurfaceHover = Color3.fromRGB(40, 40, 45),
+        SurfaceAlt = Color3.fromRGB(40, 40, 45),
+        SurfaceHover = Color3.fromRGB(45, 45, 50),
         Sidebar = Color3.fromRGB(15, 15, 20),
         Border = Color3.fromRGB(55, 55, 65),
         Text = Color3.fromRGB(240, 240, 245),
@@ -94,7 +100,7 @@ local Themes = {
         Main = Color3.fromRGB(14, 16, 26),
         Surface = Color3.fromRGB(22, 25, 38),
         SurfaceAlt = Color3.fromRGB(32, 36, 52),
-        SurfaceHover = Color3.fromRGB(32, 36, 52),
+        SurfaceHover = Color3.fromRGB(38, 42, 58),
         Sidebar = Color3.fromRGB(10, 11, 18),
         Border = Color3.fromRGB(44, 50, 72),
         Text = Color3.fromRGB(226, 232, 240),
@@ -108,7 +114,7 @@ local Themes = {
         Main = Color3.fromRGB(26, 18, 22),
         Surface = Color3.fromRGB(36, 25, 31),
         SurfaceAlt = Color3.fromRGB(50, 35, 43),
-        SurfaceHover = Color3.fromRGB(50, 35, 43),
+        SurfaceHover = Color3.fromRGB(56, 41, 49),
         Sidebar = Color3.fromRGB(18, 12, 15),
         Border = Color3.fromRGB(66, 44, 56),
         Text = Color3.fromRGB(252, 231, 240),
@@ -197,7 +203,7 @@ local function Snap(value, inc)
 end
 
 -- ==========================================================
--- ROOT GUI (FIXED: Created at top-level to prevent nil errors)
+-- ROOT GUI
 -- ==========================================================
 local RootGui = Create("ScreenGui", {
     Name = "CactusUI",
@@ -205,7 +211,6 @@ local RootGui = Create("ScreenGui", {
     Parent = GetGuiParent(),
 })
 
--- Remove duplicates
 for _, child in ipairs(RootGui.Parent:GetChildren()) do
     if child.Name == "CactusUI" and child ~= RootGui then
         child:Destroy()
@@ -263,7 +268,7 @@ local function AddTooltip(inst, text)
         AutomaticSize = Enum.AutomaticSize.Y,
         Visible = false,
         ZIndex = 200,
-        Parent = RootGui, -- FIXED: Uses RootGui
+        Parent = RootGui,
     })
     AddCorner(tip, 6)
     AddStroke(tip, Theme.Border)
@@ -302,7 +307,7 @@ local NotificationHolder = Create("Frame", {
     Position = UDim2.new(1, -20, 1, -20),
     Size = UDim2.new(0, 320, 1, -20),
     AnchorPoint = Vector2.new(1, 1),
-    Parent = RootGui, -- FIXED: Uses RootGui
+    Parent = RootGui,
 })
 Create("UIListLayout", {
     Padding = UDim.new(0, 10),
@@ -395,6 +400,18 @@ function Cactus:Notify(config)
         task.wait(0.5)
         holder:Destroy()
     end)
+end
+
+-- ==========================================================
+-- THEME SETTER
+-- ==========================================================
+function Cactus:SetTheme(themeName)
+    if Themes[themeName] then
+        ActiveTheme = themeName
+        Theme = Themes[themeName]
+        -- Note: UI doesn't auto-update on theme switch in this version, 
+        -- but you can use this for new windows or manual updates.
+    end
 end
 
 -- ==========================================================
@@ -995,7 +1012,7 @@ function Cactus:CreateWindow(config)
 
         function TabAPI:AddSlider(sliConfig)
             sliConfig = sliConfig or {}
-            sliConfig.Increment = sliConfig.Increment or 1 -- FIXED: Default Increment
+            sliConfig.Increment = sliConfig.Increment or 1
             local val = sliConfig.Default or sliConfig.Min or 0
             local Card = CreateCard(70)
             Create("TextLabel", {
@@ -1035,7 +1052,7 @@ function Cactus:CreateWindow(config)
             AddCorner(BarFill, 5)
 
             local Dragging = false
-            local dragConnection = nil -- FIXED: Memory leak prevention
+            local dragConnection = nil
             local function Update(input)
                 local percent = math.clamp((input.Position.X - BarBg.AbsolutePosition.X) / BarBg.AbsoluteSize.X, 0, 1)
                 val = math.floor((sliConfig.Min + (sliConfig.Max - sliConfig.Min) * percent) / sliConfig.Increment + 0.5) * sliConfig.Increment
@@ -1229,7 +1246,6 @@ function Cactus:CreateWindow(config)
             AddCorner(SelectBtn, 6)
             AddStroke(SelectBtn, Theme.Border)
 
-            -- FIXED: Parent List to RootGui to prevent ScrollingFrame clipping
             local List = Create("Frame", {
                 Size = UDim2.new(0, 160, 0, 0),
                 BackgroundColor3 = Theme.Surface,
@@ -1406,7 +1422,7 @@ function Cactus:CreateWindow(config)
             })
 
             local Expand = Create("Frame", {
-                BackgroundColor3 = Theme.SurfaceAlt, -- FIXED: SurfaceAlt is now defined
+                BackgroundColor3 = Theme.SurfaceAlt,
                 Size = UDim2.new(1, 0, 0, 0),
                 Position = UDim2.new(0, 0, 0, 38),
                 ClipsDescendants = true,
@@ -1546,7 +1562,7 @@ function Cactus:CreateWindow(config)
             end)
 
             local draggingPad = false
-            local padConnection = nil -- FIXED: Memory leak prevention
+            local padConnection = nil
             Pad.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 then
                     draggingPad = true
@@ -1575,7 +1591,7 @@ function Cactus:CreateWindow(config)
             end)
 
             local draggingHue = false
-            local hueConnection = nil -- FIXED: Memory leak prevention
+            local hueConnection = nil
             HueBar.InputBegan:Connect(function(input)
                 if input.UserInputType == Enum.UserInputType.MouseButton1 then
                     draggingHue = true
@@ -1662,3 +1678,5 @@ function Cactus:CreateWindow(config)
 
     return Cactus
 end
+
+return Cactus
