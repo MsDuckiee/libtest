@@ -1697,9 +1697,9 @@ ElementFactory = function(Window, Tab, parent, sectionName)
         local scale = mk("UIScale", {Scale=1, Parent=c})
         bg.MouseEnter:Connect(function() play(scale, 0.18, {Scale=1.03}, Enum.EasingStyle.Quart) play(stroke, 0.18, {Transparency=0.1}) end)
         bg.MouseLeave:Connect(function() play(scale, 0.22, {Scale=1}, Enum.EasingStyle.Quart) play(stroke, 0.22, {Transparency=0.4}) end)
-        bg.MouseButton1Down:Connect(function() play(scale, 0.08, {Scale=0.97}) end)
-        bg.MouseButton1Up:Connect(function() play(scale, 0.22, {Scale=1.03}, Enum.EasingStyle.Back) end)
         local btn = mk("TextButton", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ZIndex=17, Parent=bg})
+        btn.MouseButton1Down:Connect(function() play(scale, 0.08, {Scale=0.97}) end)
+        btn.MouseButton1Up:Connect(function() play(scale, 0.22, {Scale=1.03}, Enum.EasingStyle.Back) end)
         btn.Activated:Connect(function()
             if o.Confirm then
                 Cactus:Dialog({Title=o.ConfirmTitle or label, Content=o.Confirm, Buttons={
