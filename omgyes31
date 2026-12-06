@@ -3,7 +3,7 @@
     A massive, feature-rich, modern Roblox UI library.
     
     Documentation:
-      local Cactus = loadstring(game:HttpGet("YOUR_RAW_URL"))()
+      local Cactus = loadstring(game:HttpGet("https://raw.githubusercontent.com/MsDuckiee/libtest/refs/heads/main/omgyes31"))()
       local Window = Cactus:CreateWindow({...})
       local Tab = Window:AddTab({...})
       Tab:AddButton({...})
