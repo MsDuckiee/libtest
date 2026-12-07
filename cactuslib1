@@ -1094,6 +1094,7 @@ function Cactus:MakeWindow(cfg)
     Cactus.ShowClose = cfg.ShowClose ~= false
     if cfg.AutoShow ~= nil then Cactus.AutoShow = cfg.AutoShow ~= false end
     if cfg.AdInterval then Cactus.AdInterval = tonumber(cfg.AdInterval) or 600 end
+    if cfg.HomeTab ~= nil then Cactus.HomeTab = cfg.HomeTab ~= false end
     Hud.title = title Watermark.text = title Watermark.setSub(subtitle)
 
     if cfg.Theme and Themes[cfg.Theme] then setTheme(cfg.Theme, false) end
@@ -1260,6 +1261,7 @@ function Cactus:MakeWindow(cfg)
     end
 
     show = function(fromMorph)
+        if shell.Visible and not Window.Hidden then return end
         Window.Morphing = false Window.Hidden = false Window.Minimized = false
         applyScale(false)
         shell.Position = UDim2.fromScale(0.5, 0.5)
@@ -1359,8 +1361,13 @@ function Cactus:MakeWindow(cfg)
 
     if Hooks.attach then Hooks.attach(Window)
     else Hooks._pending = Hooks._pending or {} Hooks._pending[#Hooks._pending + 1] = Window end
+
+    if Cactus.AutoShow then
+        task.defer(function()
+            if Window and Window.Show then pcall(Window.Show) end
+        end)
+    end
     return Window
-end
 
 -- FLAG REGISTER + UTILITIES
 local function registerFlag(flag, ref) if not flag then return end if not flagRefs[flag] then flagOrder[#flagOrder + 1] = flag end flagRefs[flag] = ref end
@@ -2030,7 +2037,8 @@ end
 Hooks.attach = function(Window)
     attachWindow(Window)
     if Cactus.HomeTab and #Window.Tabs == 0 then
-        buildHomeTab(Window)
+        local ok, err = pcall(buildHomeTab, Window)
+        if not ok then warn("[CactusLib] buildHomeTab failed:", err) end
     end
 end
 if Hooks._pending then
