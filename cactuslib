@@ -63,6 +63,24 @@ loadPalette("Midnight")
 
 local Status = {Info=Color3.fromRGB(150,150,150), Success=Color3.fromRGB(78,214,140), Warning=Color3.fromRGB(255,192,72), Error=Color3.fromRGB(255,90,102)}
 local StatusIcons = {Info={"bell"}, Success={"check-circle","check"}, Warning={"alert-triangle","alert-circle"}, Error={"x-circle","x"}}
+
+local function colorLuma(c)
+    local function channel(v)
+        return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+    end
+    return 0.2126 * channel(c.R) + 0.7152 * channel(c.G) + 0.0722 * channel(c.B)
+end
+
+local function readableOn(bg)
+    return colorLuma(bg) > 0.42 and Color3.fromRGB(25, 28, 34) or Color3.fromRGB(248, 250, 255)
+end
+
+local function accentOn(bg)
+    local accent = Pal.Accent
+    local contrast = math.abs(colorLuma(accent) - colorLuma(bg))
+    return contrast < 0.22 and Pal.Text or accent
+end
+
 local Glyphs = {["bell"]="B",["check-circle"]="+",["check"]="+",["alert-triangle"]="!",["alert-circle"]="!",["x-circle"]="x",["x"]="x",["minus"]="-",["plus"]="+",["chevron-down"]="v",["chevron-up"]="^",["chevron-right"]=">",["chevron-left"]="<",["search"]="o",["menu"]="=",["activity"]="~",["lock"]="#",["key"]="K",["discord"]="D",["sprout"]="*",["shield"]="S",["zap"]="Z",["settings"]="*",["save"]="S",["download"]="v",["trash-2"]="X",["refresh-cw"]="R",["external-link"]=">"}
 
 local Fonts = {Modern={Enum.Font.Gotham,Enum.Font.GothamMedium,Enum.Font.GothamBold}, Rounded={Enum.Font.Nunito,Enum.Font.Nunito,Enum.Font.FredokaOne}, Mono={Enum.Font.RobotoMono,Enum.Font.RobotoMono,Enum.Font.RobotoMono}, Classic={Enum.Font.SourceSans,Enum.Font.SourceSansSemibold,Enum.Font.SourceSansBold}, Clean={Enum.Font.Ubuntu,Enum.Font.Ubuntu,Enum.Font.Ubuntu}}
@@ -698,6 +716,37 @@ local function layoutAll(animated)
     end
 end
 
+local function restyleNotifications()
+    for _, n in ipairs(Notes.active) do
+        if n and not n.dying and n.frame and n.frame.Parent then
+            local bg = Pal.Surface
+            n.frame.BackgroundColor3 = bg
+            if n.stroke then n.stroke.Color = Pal.Stroke end
+            if n.title then n.title.TextColor3 = Pal.Text end
+            if n.body then n.body.TextColor3 = Pal.Sub end
+            if n.close then
+                n.close.TextColor3 = Pal.Sub
+                n.close.BackgroundColor3 = Pal.Elevated
+            end
+            if n.icon and n.icon.Color then n.icon.Color(accentOn(bg), true) end
+            for _, btn in pairs(n.actionButtons or {}) do
+                if btn and btn.Parent then
+                    local idx = tonumber(string.match(btn.Name, "%d+"))
+                    local action = n.actions and n.actions[idx]
+                    if action and action.Primary then
+                        btn.BackgroundColor3 = Pal.Accent
+                        btn.TextColor3 = readableOn(Pal.Accent)
+                    else
+                        btn.BackgroundColor3 = Pal.Elevated
+                        btn.TextColor3 = accentOn(bg)
+                    end
+                end
+            end
+        end
+    end
+end
+onTheme(restyleNotifications)
+
 local function tryExpand() collapseToken = collapseToken + 1 if not Notes.expanded then Notes.expanded = true layoutAll(true) end end
 local function tryCollapse()
     collapseToken = collapseToken + 1 local mine = collapseToken
@@ -741,6 +790,7 @@ spawnNote = function(entry)
         sticky = cfg.Sticky == true or hasActions,
         spawned = false, dragging = false, hover = false, dying = false,
         custom = hasActions,
+        actions = actions,
     }
     n.expires = os.clock() + n.time
 
@@ -749,15 +799,15 @@ spawnNote = function(entry)
         AnchorPoint = Vector2.new(c.ax, c.ay),
         Position = UDim2.new(c.ax, xOff + spawnX, c.ay, yOff + spawnY),
         Size = UDim2.fromOffset(w, n.height),
-        BackgroundColor3 = Color3.fromRGB(39, 52, 70),
+        BackgroundColor3 = Pal.Surface,
         BackgroundTransparency = 0.03, GroupTransparency = 1,
         ZIndex = 300, Parent = noteLayer,
     })
     round(frame, 10)
     local frameStroke = mk("UIStroke", {
-        Thickness = 1, Transparency = 0.78,
+        Thickness = 1, Transparency = 0.58,
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-        Color = Color3.fromRGB(105, 120, 140), Parent = frame,
+        Color = Pal.Stroke, Parent = frame,
     })
     n.scaleObj = mk("UIScale", {Scale = 0.92, Parent = frame})
 
@@ -767,7 +817,7 @@ spawnNote = function(entry)
     })
     local icon = makeIcon(iconWrap, cfg.Icon or firstIcon(StatusIcons[entry.kind]) or "zap",
         20, false, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 303})
-    icon.Color(Color3.fromRGB(245, 248, 255))
+    icon.Color(accentOn(Pal.Surface))
 
     local title = tx("TextLabel", {
         Name = "Title", Text = titleText, TextSize = 14, Font = Fonts[currentFont][3],
@@ -775,16 +825,16 @@ spawnNote = function(entry)
         TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
         ZIndex = 303, Parent = frame,
     }, 3)
-    title.TextColor3 = Color3.fromRGB(250, 252, 255)
+    title.TextColor3 = Pal.Text
 
     local close = tx("TextButton", {
         Name = "Dismiss", Text = "×", TextSize = 19,
         Position = UDim2.new(1, -38, 0, 8), Size = UDim2.fromOffset(28, 28),
         BackgroundTransparency = 1, ZIndex = 304, Parent = frame,
     }, 3)
-    close.TextColor3 = Color3.fromRGB(245, 248, 255)
+    close.TextColor3 = Pal.Sub
     close.Activated:Connect(function() dismissNote(n) end)
-    close.MouseEnter:Connect(function() play(close, 0.12, {BackgroundTransparency = 0.72, BackgroundColor3 = Color3.fromRGB(95, 110, 130)}) end)
+    close.MouseEnter:Connect(function() play(close, 0.12, {BackgroundTransparency = 0.72, BackgroundColor3 = Pal.Elevated}) end)
     close.MouseLeave:Connect(function() play(close, 0.15, {BackgroundTransparency = 1}) end)
 
     local body = tx("TextLabel", {
@@ -794,7 +844,7 @@ spawnNote = function(entry)
         TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
         Visible = bodyText ~= "", ZIndex = 303, Parent = frame,
     }, 1)
-    body.TextColor3 = Color3.fromRGB(218, 225, 235)
+    body.TextColor3 = Pal.Sub
 
     if hasActions then
         local actionRow = mk("Frame", {
@@ -820,10 +870,10 @@ spawnNote = function(entry)
             }, action.Primary and 3 or 2)
             round(btn, 5)
             if action.Primary then
-                btn.BackgroundColor3 = Color3.fromRGB(83, 99, 122)
-                btn.TextColor3 = Color3.fromRGB(250, 252, 255)
+                btn.BackgroundColor3 = Pal.Accent
+                btn.TextColor3 = readableOn(Pal.Accent)
             else
-                btn.TextColor3 = Color3.fromRGB(225, 232, 242)
+                btn.TextColor3 = accentOn(Pal.Surface)
             end
             btn.Activated:Connect(function()
                 if n.dying then return end
@@ -839,6 +889,14 @@ spawnNote = function(entry)
     end
 
     n.frame, n.title, n.body = frame, title, body
+    n.stroke, n.icon, n.close = frameStroke, icon, close
+    n.actionButtons = {}
+    for _, child in ipairs(frame:GetDescendants()) do
+        if child:IsA("TextButton") and string.sub(child.Name, 1, 7) == "Action_" then
+            local index = tonumber(string.match(child.Name, "%d+"))
+            n.actionButtons[index or (#n.actionButtons + 1)] = child
+        end
+    end
     frame.MouseEnter:Connect(function()
         n.hover = true
         tryExpand()
