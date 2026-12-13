@@ -1677,6 +1677,66 @@ function Cactus:MakeWindow(cfg)
         end,
     })
 
+
+    local recoveryBar = mk("TextButton", {
+        Name="RecoveryDragBar", AnchorPoint=Vector2.new(0.5,0.5),
+        Size=UDim2.fromOffset(76,18), BackgroundTransparency=1,
+        Text="", Active=true, Visible=false, ZIndex=180, Parent=Root,
+    })
+    local recoveryPill = mk("Frame", {
+        AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5),
+        Size=UDim2.fromOffset(54,5), BackgroundColor3=Pal.Text,
+        BackgroundTransparency=0.08, ZIndex=181, Parent=recoveryBar,
+    })
+    round(recoveryPill, 4)
+
+    local recoveryDragging, recoveryStart, recoveryOrigin = false, nil, nil
+    recoveryBar.InputBegan:Connect(function(input)
+        if not isPointer(input) or not shell.Visible then return end
+        recoveryDragging = true
+        recoveryStart = Vector2.new(input.Position.X, input.Position.Y)
+        recoveryOrigin = shell.AbsolutePosition
+    end)
+    keep(UserInputService.InputChanged:Connect(function(input)
+        if not recoveryDragging then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local delta = Vector2.new(input.Position.X, input.Position.Y) - recoveryStart
+        local v, sizeNow = viewport(), shell.AbsoluteSize
+        local px = recoveryOrigin.X + delta.X
+        local py = recoveryOrigin.Y + delta.Y
+        if not mobile then
+            px = math.clamp(px, 4, math.max(4, v.X - sizeNow.X - 4))
+            py = math.clamp(py, 4, math.max(4, v.Y - sizeNow.Y - 4))
+        end
+        shell.Position = UDim2.fromOffset(px + sizeNow.X/2, py + sizeNow.Y/2)
+    end))
+    keep(UserInputService.InputEnded:Connect(function(input)
+        if recoveryDragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+            recoveryDragging, recoveryStart, recoveryOrigin = false, nil, nil
+        end
+    end))
+    local recoveryFollow = RunService.RenderStepped:Connect(function()
+        if not shell.Parent then
+            recoveryBar:Destroy()
+            recoveryFollow:Disconnect()
+            return
+        end
+        if not shell.Visible or Window.Hidden or Window.Minimized then
+            recoveryBar.Visible = false
+            return
+        end
+        local v, pos, sizeNow = viewport(), shell.AbsolutePosition, shell.AbsoluteSize
+        recoveryBar.Visible = true
+        local x = math.clamp(pos.X + sizeNow.X/2, 40, math.max(40, v.X - 40))
+        local bottomOutside = pos.Y + sizeNow.Y + 20 > v.Y
+        local y = bottomOutside and (pos.Y - 10) or (pos.Y + sizeNow.Y + 10)
+        y = math.clamp(y, 9, math.max(9, v.Y - 9))
+        if not recoveryDragging then
+            recoveryBar.Position = UDim2.fromOffset(x,y)
+        end
+    end)
+    keep(recoveryFollow)
+
     Window._parts = {
         shell=shell, winCard=winCard, winClip=winClip, header=header, sidebar=sidebar, sideBg=sideBg,
         contentWrap=contentWrap, content=content, tabScroll=tabScroll, uiScale=uiScale, applyScale=applyScale, topH=topH, mobile=mobile,
@@ -2313,86 +2373,218 @@ local function populateAlwaysTab(tab)
     local Window = tab.Window or Cactus.Windows[1]
     if not Window then return end
 
-    local welcome = tab:AddSection({Name="Welcome", Collapsible=false})
-    local gameTitle = "Loading game..."
-    local avatarImage
-    pcall(function()
-        avatarImage = Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
-    end)
-    local profile = welcome:AddAvatar({
-        Name = "Hello, " .. tostring(LocalPlayer.DisplayName),
-        Subtitle = "@" .. tostring(LocalPlayer.Name) .. "  ·  " .. gameTitle,
-        Image = avatarImage,
+    local mobile = Window._parts and Window._parts.mobile or UserInputService.TouchEnabled
+    local page = tab.Scroll
+
+    local dashboard = mk("Frame", {
+        Name="CactusHomeDashboard", Size=UDim2.new(1,0,0,0),
+        AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1,
+        LayoutOrder=1, ZIndex=24, Parent=page,
     })
+    stack(dashboard, 12)
+
+    local function makeCard(parent, height, title, subtitle, accent)
+        local card = mk("Frame", {
+            Size=UDim2.new(1,0,0,height), BackgroundTransparency=0.08,
+            ZIndex=24, Parent=parent,
+        })
+        bind(card, "BackgroundColor3", "Surface")
+        round(card, 12)
+        outline(card, "Stroke", 1, 0.55)
+        inset(card, 14, 14, 14, 14)
+
+        local titleLabel = tx("TextLabel", {
+            Text=title, TextSize=15, Size=UDim2.new(1,0,0,20),
+            TextXAlignment=Enum.TextXAlignment.Left,
+            ZIndex=25, Parent=card,
+        }, 3)
+        if subtitle and subtitle ~= "" then
+            local sub = tx("TextLabel", {
+                Text=subtitle, TextSize=11, Position=UDim2.fromOffset(0,22),
+                Size=UDim2.new(1,0,0,30), TextWrapped=true,
+                TextXAlignment=Enum.TextXAlignment.Left,
+                TextYAlignment=Enum.TextYAlignment.Top,
+                ZIndex=25, Parent=card,
+            }, 1, "Sub")
+        end
+        if accent then
+            local strip = mk("Frame", {
+                Size=UDim2.new(0,3,1,-18), Position=UDim2.fromOffset(0,9),
+                BackgroundColor3=accent, ZIndex=26, Parent=card,
+            })
+            round(strip, 3)
+        end
+        return card
+    end
+
+    local function metric(parent, x, y, w, label, value)
+        local tile = mk("Frame", {
+            Position=UDim2.new(x,0,0,y), Size=UDim2.new(w,-6,0,54),
+            BackgroundTransparency=0.22, ZIndex=26, Parent=parent,
+        })
+        bind(tile, "BackgroundColor3", "Elevated")
+        round(tile, 8)
+        local name = tx("TextLabel", {
+            Text=label, TextSize=11, Position=UDim2.fromOffset(10,7),
+            Size=UDim2.new(1,-20,0,15), TextTruncate=Enum.TextTruncate.AtEnd,
+            ZIndex=27, Parent=tile,
+        }, 1, "Sub")
+        local val = tx("TextLabel", {
+            Text=tostring(value), TextSize=13, Position=UDim2.fromOffset(10,24),
+            Size=UDim2.new(1,-20,0,20), TextTruncate=Enum.TextTruncate.AtEnd,
+            ZIndex=27, Parent=tile,
+        }, 3)
+        return {Set=function(_, v) val.Text=tostring(v) end, Label=name, Value=val}
+    end
+
+    -- Profile / current experience banner.
+    local profileCard = mk("Frame", {
+        Name="ProfileBanner", LayoutOrder=1, Size=UDim2.new(1,0,0,88),
+        BackgroundTransparency=0.08, ZIndex=24, Parent=dashboard,
+    })
+    bind(profileCard, "BackgroundColor3", "Surface")
+    round(profileCard, 12)
+    outline(profileCard, "Stroke", 1, 0.55)
+    local avatar = mk("ImageLabel", {
+        Name="ProfileAvatar", Position=UDim2.fromOffset(12,10),
+        Size=UDim2.fromOffset(66,66), BackgroundTransparency=0,
+        ScaleType=Enum.ScaleType.Crop, ZIndex=25, Parent=profileCard,
+    })
+    bind(avatar, "BackgroundColor3", "Elevated")
+    round(avatar, 10)
+    local greeting = tx("TextLabel", {
+        Text="Hello, "..tostring(LocalPlayer.DisplayName),
+        TextSize=17, Position=UDim2.fromOffset(90,17),
+        Size=UDim2.new(1,-104,0,24), TextTruncate=Enum.TextTruncate.AtEnd,
+        ZIndex=26, Parent=profileCard,
+    }, 3)
+    local identity = tx("TextLabel", {
+        Text="@"..tostring(LocalPlayer.Name).."  ·  Loading experience...",
+        TextSize=12, Position=UDim2.fromOffset(90,44),
+        Size=UDim2.new(1,-104,0,20), TextTruncate=Enum.TextTruncate.AtEnd,
+        ZIndex=26, Parent=profileCard,
+    }, 1, "Sub")
+    task.spawn(function()
+        local ok, image = pcall(function()
+            return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+        end)
+        if ok and avatar.Parent then avatar.Image = image end
+    end)
     Stat.gameName(function(name)
-        gameTitle = tostring(name)
-        if profile and profile.SetSubtitle then
-            profile:SetSubtitle("@" .. tostring(LocalPlayer.Name) .. "  ·  " .. gameTitle)
+        if identity.Parent then
+            identity.Text = "@"..tostring(LocalPlayer.Name).."  ·  "..tostring(name)
         end
     end)
 
-    local server = tab:AddSection({Name="Server", Collapsible=false})
-    local playersPill = server:AddStatPill({Name="Players", Value="-"})
-    local maxPill = server:AddStatPill({Name="Maximum Players", Value=tostring(Players.MaxPlayers)})
-    local latencyPill = server:AddStatPill({Name="Latency", Value="-"})
-    local serverPill = server:AddStatPill({Name="Server ID", Value=(game.JobId ~= "" and game.JobId:sub(1,8) or "Studio")})
-    local sessionPill = server:AddStatPill({Name="In server for", Value=Stat.session()})
+    -- Responsive dashboard columns: two columns on desktop, one on phones.
+    local columns = mk("Frame", {
+        Name="DashboardColumns", LayoutOrder=2, Size=UDim2.new(1,0,0,0),
+        AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1,
+        ZIndex=24, Parent=dashboard,
+    })
+    local columnLayout = mk("UIListLayout", {
+        FillDirection=mobile and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal,
+        SortOrder=Enum.SortOrder.LayoutOrder,
+        Padding=UDim.new(0,10),
+        Parent=columns,
+    })
+    local left = mk("Frame", {
+        Name="LeftColumn", LayoutOrder=1,
+        Size=mobile and UDim2.new(1,0,0,0) or UDim2.new(0.54,-5,0,0),
+        AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1,
+        ZIndex=24, Parent=columns,
+    })
+    stack(left, 10)
+    local right = mk("Frame", {
+        Name="RightColumn", LayoutOrder=2,
+        Size=mobile and UDim2.new(1,0,0,0) or UDim2.new(0.46,-5,0,0),
+        AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1,
+        ZIndex=24, Parent=columns,
+    })
+    stack(right, 10)
+
+    -- Server information card with compact metric tiles.
+    local serverCard = makeCard(left, 198, "Server", "Information on the session you're currently in")
+    serverCard.LayoutOrder = 1
+    local serverGrid = mk("Frame", {
+        Position=UDim2.fromOffset(0,58), Size=UDim2.new(1,0,0,120),
+        BackgroundTransparency=1, ZIndex=26, Parent=serverCard,
+    })
+    local playersTile = metric(serverGrid, 0, 0, 0.5, "Players", tostring(#Players:GetPlayers()).." playing")
+    local maxTile = metric(serverGrid, 0.5, 0, 0.5, "Maximum Players", tostring(Players.MaxPlayers).." player limit")
+    local pingTile = metric(serverGrid, 0, 62, 0.32, "Latency", tostring(Metrics.ping).." ms")
+    local regionTile = metric(serverGrid, 0.34, 62, 0.66, "Server ID", game.JobId ~= "" and game.JobId:sub(1,8) or "Studio")
+    local sessionLine = tx("TextLabel", {
+        Text="In server for  "..Stat.session(),
+        TextSize=11, Position=UDim2.fromOffset(2,180),
+        Size=UDim2.new(1,-4,0,15), TextXAlignment=Enum.TextXAlignment.Left,
+        ZIndex=27, Parent=serverCard,
+    }, 1, "Sub")
 
     local function refreshServer()
-        if not server.Holder or not server.Holder.Parent then return end
-        playersPill:Set(tostring(#Players:GetPlayers()) .. " playing")
-        maxPill:Set(tostring(Players.MaxPlayers) .. " player limit")
-        sessionPill:Set(Stat.session())
-        latencyPill:Set(tostring(Metrics.ping) .. " ms")
-        latencyPill:SetTone(Metrics.ping <= 90 and Status.Success or Metrics.ping <= 170 and Status.Warning or Status.Error)
+        if not serverCard.Parent then return end
+        playersTile:Set(tostring(#Players:GetPlayers()).." playing")
+        maxTile:Set(tostring(Players.MaxPlayers).." player limit")
+        pingTile:Set(tostring(Metrics.ping).." ms")
+        sessionLine.Text="In server for  "..Stat.session()
     end
-    refreshServer()
     keep(Players.PlayerAdded:Connect(refreshServer))
     keep(Players.PlayerRemoving:Connect(refreshServer))
     task.spawn(function()
-        while server.Holder and server.Holder.Parent do
+        while serverCard.Parent do
             refreshServer()
             task.wait(1)
         end
     end)
 
-    local wave = tab:AddSection({Name="Wave", Collapsible=false})
-    local execName, execVer = Detect.executor()
-    local supported = Detect.supportsScript()
-    wave:AddParagraph({
-        Title = supported and "Executor supported" or "Limited executor support",
-        Content = supported and "Your executor seems to support this script." or "Some features may not be available in this executor."
+    -- Executor is a status card, not a tab/section named "Wave".
+    local executorName, executorVersion = Detect.executor()
+    local detected = executorName ~= nil and executorName ~= ""
+    local supported = detected and Detect.supportsScript()
+    local executorCard = makeCard(right, 112, "Executor", nil, supported and Status.Success or Status.Error)
+    executorCard.LayoutOrder = 1
+    executorCard.BackgroundColor3 = Color3.fromRGB(54, 27, 30)
+    executorCard.BackgroundTransparency = 0.12
+    local execGradient = mk("UIGradient", {
+        Color=ColorSequence.new({
+            ColorSequenceKeypoint.new(0, Color3.fromRGB(95, 39, 43)),
+            ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 18, 20)),
+        }),
+        Rotation=0, Parent=executorCard,
     })
-    wave:AddStatPill({Name="Executor", Value=execName or "Unknown"})
-    if execVer then wave:AddStatPill({Name="Version", Value=execVer}) end
+    local execNameLabel = tx("TextLabel", {
+        Text=executorName or "Executor not detected",
+        TextSize=16, Position=UDim2.fromOffset(0,28),
+        Size=UDim2.new(1,0,0,23), TextTruncate=Enum.TextTruncate.AtEnd,
+        ZIndex=27, Parent=executorCard,
+    }, 3)
+    local execStatus = tx("TextLabel", {
+        Text=supported and "This executor supports CactusLib." or (detected and "This executor does not support all required features." or "Could not identify the executor or verify support."),
+        TextSize=11, Position=UDim2.fromOffset(0,54),
+        Size=UDim2.new(1,0,0,30), TextWrapped=true,
+        TextXAlignment=Enum.TextXAlignment.Left,
+        ZIndex=27, Parent=executorCard,
+    }, 1, supported and "Success" or "Sub")
+    if executorVersion then
+        execStatus.Text = (supported and "Supported" or "Not supported").."  ·  "..executorVersion
+    end
 
-    local friends = tab:AddSection({Name="Friends", Collapsible=false})
-    local onlinePill = friends:AddStatPill({Name="Online", Value="Checking..."})
-    local offlinePill = friends:AddStatPill({Name="Offline", Value="Checking..."})
+    -- Friends: use the paged Roblox friends API's IsOnline field and separately
+    -- count friends who are actually in this server.
+    local friendsCard = makeCard(right, 132, "Friends", "Find out what your friends are currently doing")
+    friendsCard.LayoutOrder = 2
+    local inServerTile = metric(friendsCard, 0, 58, 0.5, "In Server", "Loading...")
+    local offlineTile = metric(friendsCard, 0.5, 58, 0.5, "Offline", "Loading...")
     task.spawn(function()
-        local onlineCount, inServerCount, totalCount = 0, 0, 0
-        local okOnline, onlineList = pcall(function() return LocalPlayer:GetFriendsOnline(200) end)
-        if okOnline and type(onlineList) == "table" then onlineCount = #onlineList end
-        for _, otherPlayer in ipairs(Players:GetPlayers()) do
-            if otherPlayer ~= LocalPlayer then
-                local isFriend, result = pcall(function() return LocalPlayer:IsFriendsWith(otherPlayer.UserId) end)
-                if isFriend and result then inServerCount = inServerCount + 1 end
-            end
-        end
-        local okPages, pages = pcall(function() return Players:GetFriendsAsync(LocalPlayer.UserId) end)
-        if okPages and pages then
-            local continuePages = true
-            while continuePages do
-                local pageOk, page = pcall(function() return pages:GetCurrentPage() end)
-                if not pageOk or type(page) ~= "table" then break end
-                totalCount = totalCount + #page
-                if pages.IsFinished then break end
-                continuePages = pcall(function() pages:AdvanceToNextPageAsync() end)
-            end
-        end
-        if onlinePill and offlinePill then
-            onlinePill:Set(tostring(inServerCount) .. " friends")
-            offlinePill:Set(totalCount > 0 and (tostring(math.max(0, totalCount - onlineCount)) .. " friends") or "Unavailable")
+        local stats
+        local ok = pcall(function() stats = Detect.friendStats() end)
+        if not friendsCard.Parent then return end
+        if ok and type(stats) == "table" then
+            inServerTile:Set(tostring(#(stats.inServer or {})).." friends")
+            offlineTile:Set(tostring(stats.offline or 0).." friends")
+        else
+            inServerTile:Set("Unavailable")
+            offlineTile:Set("Unavailable")
         end
     end)
 end
