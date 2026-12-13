@@ -1267,7 +1267,7 @@ function Cactus:MakeWindow(cfg)
     Window.Shell = shell
     local uiScale = mk("UIScale", {Scale=0.9, Parent=shell})
 
-    local winCard = mk("CanvasGroup", {Name="WindowCard", Size=UDim2.fromOffset(baseW, baseH), BackgroundTransparency=0.04, Parent=shell})
+    local winCard = mk("CanvasGroup", {Name="WindowCard", Size=UDim2.fromScale(1,1), BackgroundTransparency=0.04, Parent=shell})
     bind(winCard, "BackgroundColor3", "WindowBg") round(winCard, 10) outline(winCard, "Stroke", 1, 0.32)
 
     local winClip = mk("Frame", {Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ClipsDescendants=true, ZIndex=20, Parent=winCard}) round(winClip, 10)
@@ -1365,59 +1365,8 @@ function Cactus:MakeWindow(cfg)
     local content = mk("Frame", {Name="Content", Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ClipsDescendants=true, ZIndex=22, Parent=contentWrap})
     Window.Content = content
 
-    -- Bottom-center resize bar (pill style, like the supplied reference).
-    -- The shell and card are resized together so the window's clipping bounds,
-    -- hitboxes, sidebar and content all follow the new dimensions.
-    local resizeGrip = mk("TextButton", {
-        Name="ResizeGrip", AnchorPoint=Vector2.new(0.5,1),
-        Position=UDim2.new(0.5,0,1,-2), Size=UDim2.fromOffset(84,22),
-        BackgroundTransparency=1, Text="", Active=true, ZIndex=80, Parent=winClip,
-    })
-    local resizePill = mk("Frame", {
-        Name="ResizePill", AnchorPoint=Vector2.new(0.5,0.5),
-        Position=UDim2.fromScale(0.5,0.5), Size=UDim2.fromOffset(54,4),
-        BackgroundColor3=Pal.Sub, BackgroundTransparency=0.12,
-        Active=false, ZIndex=81, Parent=resizeGrip,
-    })
-    round(resizePill, 4)
-    local resizing, resizeStart, startW, startH = false, nil, baseW, baseH
-    resizeGrip.InputBegan:Connect(function(input)
-        if not isPointer(input) or Window.Hidden or Window.Minimized then return end
-        resizing = true
-        resizeStart = v2(input)
-        startW, startH = winCard.AbsoluteSize.X / math.max(uiScale.Scale, 0.01), winCard.AbsoluteSize.Y / math.max(uiScale.Scale, 0.01)
-        play(resizePill, 0.12, {Size=UDim2.fromOffset(68,5), BackgroundTransparency=0})
-    end)
-    keep(UserInputService.InputChanged:Connect(function(input)
-        if not resizing then return end
-        local isMouse = input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-        local isTouch = input.UserInputType == Enum.UserInputType.Touch
-        if not isMouse and not isTouch then return end
-        local d = Vector2.new(input.Position.X, input.Position.Y) - resizeStart
-        local sc = math.max(uiScale.Scale, 0.01)
-        local v = viewport()
-        local maxW = math.max(300, (v.X - 20) / sc)
-        local maxH = math.max(topH + 120, (v.Y - 20) / sc)
-        local newW = math.clamp(startW + d.X / sc, math.min(360, maxW), maxW)
-        local newH = math.clamp(startH + d.Y / sc, topH + 120, maxH)
-        local sizeNow = UDim2.fromOffset(math.floor(newW), math.floor(newH))
-        shell.Size = sizeNow
-        winCard.Size = UDim2.fromScale(1,1)
-        -- Keep the whole resized window on-screen and preserve its center.
-        local abs = shell.AbsolutePosition
-        local px = math.clamp(abs.X, 4, math.max(4, v.X - newW * sc - 4))
-        local py = math.clamp(abs.Y, 4, math.max(4, v.Y - newH * sc - 4))
-        shell.Position = UDim2.fromOffset(px + newW * sc / 2, py + newH * sc / 2)
-    end))
-    keep(UserInputService.InputEnded:Connect(function(input)
-        if not resizing or (input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch) then return end
-        resizing = false
-        play(resizePill, 0.16, {Size=UDim2.fromOffset(54,4), BackgroundTransparency=0.12})
-    end))
-
-    -- Recovery drag handle lives on the ScreenGui, not inside the clipped window.
-    -- It stays reachable when the window is partly off-screen and flips to the
-    -- top edge whenever the bottom edge would be hidden.
+    -- Bottom-center drag handle (D in the reference). It sits just outside
+    -- the window edge and can move the whole window.
     local recoveryBar = mk("TextButton", {
         Name="RecoveryDragBar", AnchorPoint=Vector2.new(0.5,0.5),
         Size=UDim2.fromOffset(76,18), BackgroundTransparency=1,
@@ -1429,11 +1378,11 @@ function Cactus:MakeWindow(cfg)
         BackgroundTransparency=0.08, ZIndex=261, Parent=recoveryBar,
     })
     round(recoveryPill, 5)
-    local recoveryDragging, recoveryInput, recoveryStart, recoveryOrigin = false, nil, nil, nil
+
+    local recoveryDragging, recoveryStart, recoveryOrigin = false, nil, nil
     recoveryBar.InputBegan:Connect(function(input)
         if not isPointer(input) or Window.Hidden or Window.Minimized then return end
         recoveryDragging = true
-        recoveryInput = input
         recoveryStart = v2(input)
         recoveryOrigin = shell.AbsolutePosition
     end)
@@ -1441,7 +1390,6 @@ function Cactus:MakeWindow(cfg)
         if not recoveryDragging then return end
         if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
         local delta = Vector2.new(input.Position.X, input.Position.Y) - recoveryStart
-        local sc = math.max(uiScale.Scale, 0.01)
         local v, absSize = viewport(), shell.AbsoluteSize
         local x = math.clamp(recoveryOrigin.X + delta.X, 4, math.max(4, v.X - absSize.X - 4))
         local y = math.clamp(recoveryOrigin.Y + delta.Y, 4, math.max(4, v.Y - absSize.Y - 4))
@@ -1450,21 +1398,85 @@ function Cactus:MakeWindow(cfg)
     keep(UserInputService.InputEnded:Connect(function(input)
         if recoveryDragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
             recoveryDragging = false
-            recoveryInput, recoveryStart, recoveryOrigin = nil, nil, nil
+            recoveryStart, recoveryOrigin = nil, nil
         end
     end))
-    local recoveryFollow
-    recoveryFollow = RunService.RenderStepped:Connect(function()
+
+    -- Bottom-right resize handle (R in the reference).
+    local resizeGrip = mk("TextButton", {
+        Name="ResizeGrip", AnchorPoint=Vector2.new(1,1),
+        Position=UDim2.new(1,-3,1,-3), Size=UDim2.fromOffset(30,30),
+        BackgroundTransparency=1, Text="", Active=true, ZIndex=90, Parent=winClip,
+    })
+    -- Two short rounded strokes form a subtle corner-resize mark.
+    local resizeStrokeA = mk("Frame", {
+        AnchorPoint=Vector2.new(1,1), Position=UDim2.new(1,-5,1,-5),
+        Size=UDim2.fromOffset(15,3), Rotation=-45,
+        BackgroundColor3=Pal.Sub, BackgroundTransparency=0.08,
+        Active=false, ZIndex=91, Parent=resizeGrip,
+    })
+    round(resizeStrokeA, 3)
+    local resizeStrokeB = mk("Frame", {
+        AnchorPoint=Vector2.new(1,1), Position=UDim2.new(1,-5,1,-5),
+        Size=UDim2.fromOffset(3,15), Rotation=-45,
+        BackgroundColor3=Pal.Sub, BackgroundTransparency=0.08,
+        Active=false, ZIndex=91, Parent=resizeGrip,
+    })
+    round(resizeStrokeB, 3)
+
+    local resizing, resizeStart, startW, startH = false, nil, baseW, baseH
+    resizeGrip.InputBegan:Connect(function(input)
+        if not isPointer(input) or Window.Hidden or Window.Minimized then return end
+        resizing = true
+        resizeStart = v2(input)
+        local sc = math.max(uiScale.Scale, 0.01)
+        startW = shell.AbsoluteSize.X / sc
+        startH = shell.AbsoluteSize.Y / sc
+        play(resizeStrokeA, 0.12, {BackgroundTransparency=0, Size=UDim2.fromOffset(18,3)})
+        play(resizeStrokeB, 0.12, {BackgroundTransparency=0, Size=UDim2.fromOffset(3,18)})
+    end)
+    keep(UserInputService.InputChanged:Connect(function(input)
+        if not resizing then return end
+        local isMouse = input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+        local isTouch = input.UserInputType == Enum.UserInputType.Touch
+        if not isMouse and not isTouch then return end
+        local d = Vector2.new(input.Position.X, input.Position.Y) - resizeStart
+        local sc = math.max(uiScale.Scale, 0.01)
+        local v = viewport()
+        local maxW = math.max(360, (v.X - 20) / sc)
+        local maxH = math.max(topH + 120, (v.Y - 20) / sc)
+        local newW = math.clamp(startW + d.X / sc, math.min(360, maxW), maxW)
+        local newH = math.clamp(startH + d.Y / sc, topH + 120, maxH)
+        shell.Size = UDim2.fromOffset(math.floor(newW), math.floor(newH))
+        winCard.Size = UDim2.fromScale(1,1)
+        -- Keep the window inside the viewport while it is being resized.
+        local abs = shell.AbsolutePosition
+        local px = math.clamp(abs.X, 4, math.max(4, v.X - shell.AbsoluteSize.X - 4))
+        local py = math.clamp(abs.Y, 4, math.max(4, v.Y - shell.AbsoluteSize.Y - 4))
+        shell.Position = UDim2.fromOffset(px + shell.AbsoluteSize.X/2, py + shell.AbsoluteSize.Y/2)
+    end))
+    keep(UserInputService.InputEnded:Connect(function(input)
+        if not resizing or (input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+        resizing = false
+        play(resizeStrokeA, 0.16, {BackgroundTransparency=0.08, Size=UDim2.fromOffset(15,3)})
+        play(resizeStrokeB, 0.16, {BackgroundTransparency=0.08, Size=UDim2.fromOffset(3,15)})
+    end))
+
+    -- Keep the drag pill just below the window. If the bottom edge would
+    -- leave the screen, smoothly move it to the top edge instead.
+    local recoveryFollow = RunService.RenderStepped:Connect(function()
         if not shell.Parent then recoveryBar:Destroy() recoveryFollow:Disconnect() return end
-        if Window.Hidden or Window.Minimized or not shell.Visible then recoveryBar.Visible = false return end
+        if Window.Hidden or Window.Minimized or not shell.Visible then
+            recoveryBar.Visible = false
+            return
+        end
         local v, pos, sz = viewport(), shell.AbsolutePosition, shell.AbsoluteSize
-        local outside = pos.X < 0 or pos.Y < 0 or pos.X + sz.X > v.X or pos.Y + sz.Y > v.Y
-        recoveryBar.Visible = outside
-        if outside and not recoveryDragging then
-            local x = math.clamp(pos.X + sz.X/2, 44, v.X - 44)
-            local bottomIsHidden = pos.Y + sz.Y > v.Y - 24
-            local y = bottomIsHidden and (pos.Y + 10) or (pos.Y + sz.Y - 10)
-            y = math.clamp(y, 12, v.Y - 12)
+        recoveryBar.Visible = true
+        local x = math.clamp(pos.X + sz.X/2, 42, math.max(42, v.X - 42))
+        local bottomOutside = pos.Y + sz.Y + 20 > v.Y
+        local y = bottomOutside and (pos.Y - 9) or (pos.Y + sz.Y + 9)
+        y = math.clamp(y, 10, v.Y - 10)
+        if not recoveryDragging then
             play(recoveryBar, 0.18, {Position=UDim2.fromOffset(x,y)}, Enum.EasingStyle.Quart)
         end
     end)
@@ -1505,6 +1517,8 @@ function Cactus:MakeWindow(cfg)
         BackgroundTransparency=1, TextTransparency=1, ZIndex=252, Parent=launcher,
     }, 3)
     launcherTitle.TextColor3 = Pal.Text
+    launcherTitle.Text = "" -- Never render a truncated "..." on the collapsed mobile toggle.
+    launcherTitle.Visible = false
 
     Window.Launcher = launcher
     local launcherExpanded = false
@@ -1512,6 +1526,8 @@ function Cactus:MakeWindow(cfg)
 
     local function setLauncherExpanded(on, instant)
         launcherExpanded = on == true
+        launcherTitle.Text = launcherExpanded and title or ""
+        launcherTitle.Visible = launcherExpanded
         local width = launcherExpanded and launcherExpandedW or launcherCollapsedW
         local duration = instant and 0 or 0.28
         play(launcher, duration, {Size = UDim2.fromOffset(width, launcherH)}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -1524,6 +1540,8 @@ function Cactus:MakeWindow(cfg)
         if instant then
             launcher.Size = UDim2.fromOffset(width, launcherH)
             launcherTitle.TextTransparency = launcherExpanded and 0 or 1
+            launcherTitle.Text = launcherExpanded and title or ""
+            launcherTitle.Visible = launcherExpanded
             launcherStroke.Transparency = launcherExpanded and 0.16 or 0.32
         end
     end
