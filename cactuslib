@@ -1355,6 +1355,14 @@ function Cactus:MakeWindow(cfg)
     if Hooks.attach then Hooks.attach(Window)
     else Hooks._pending = Hooks._pending or {} Hooks._pending[#Hooks._pending + 1] = Window end
 
+    -- Show the window immediately when AutoShow is enabled.
+    -- Init() still runs afterward to populate the built-in tab and finish setup.
+    if Cactus.AutoShow then
+        Window.Show()
+    elseif Cactus.ShowLauncher then
+        showLauncher(true)
+    end
+
     -- Auto-initialize after the caller has finished adding tabs/components.
     -- This keeps the library compatible with loaders that only call MakeWindow().
     if not Cactus._initScheduled and not Cactus._ready then
@@ -2095,7 +2103,8 @@ function Cactus:Init()
         if Cactus.SaveConfig then local auto = Cactus:GetAutoload() Cactus:LoadProfile(auto or "default") end
         refreshTheme(false)
         for _, fn in ipairs(initFires) do task.spawn(pcall, fn) end table.clear(initFires) Cactus._ready = true Cactus._initRunning = false
-        if window and Cactus.AutoShow then window.Show() elseif window and Cactus.ShowLauncher then window.Launcher.Visible = true window.Launcher.BackgroundTransparency = 0 end
+        if window and Cactus.AutoShow and window.Hidden then window.Show()
+        elseif window and not Cactus.AutoShow and Cactus.ShowLauncher then window.Launcher.Visible = true window.Launcher.BackgroundTransparency = 0 end
         startCactusAds()
     end
     local function afterKey() finish() end
