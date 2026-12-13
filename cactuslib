@@ -1545,7 +1545,9 @@ function Cactus:MakeWindow(cfg)
     end
     local activeScale = 1
     local function keepWindowOnScreen()
-        if not shell.Parent then return end
+        -- Desktop windows stay fully inside the screen. On mobile, preserve
+        -- the user's chosen position, including intentional off-screen placement.
+        if mobile or not shell.Parent then return end
         local v, sz = viewport(), shell.AbsoluteSize
         local margin = 8
         local x = math.clamp(shell.AbsolutePosition.X, margin, math.max(margin, v.X - sz.X - margin))
@@ -1579,7 +1581,9 @@ function Cactus:MakeWindow(cfg)
     show = function(fromMorph)
         Window.Morphing = false Window.Hidden = false Window.Minimized = false
         applyScale(false)
-        shell.Position = UDim2.fromScale(0.5, 0.5)
+        if not mobile then
+            shell.Position = UDim2.fromScale(0.5, 0.5)
+        end
         closeToken = closeToken + 1
         shell.Visible = true
         if fromMorph and launcher.Visible then
@@ -1641,26 +1645,17 @@ function Cactus:MakeWindow(cfg)
         smoothing = mobile and 34 or 28,
         maxVelocity = 0,
         clamp = function(topLeft)
+            -- Mobile: allow the window to be dragged partly or fully beyond
+            -- the screen edge without an automatic snap-back.
+            if mobile then return topLeft end
+
+            -- Desktop: keep the complete window inside the viewport.
             local v = viewport()
             local s = shell.AbsoluteSize
             local margin = 4
-            -- If the window fits, keep it fully visible. If a device has an
-            -- unusually short viewport, keep the entire header reachable.
-            local minX, maxX
-            if s.X <= v.X - margin * 2 then
-                minX, maxX = margin, v.X - s.X - margin
-            else
-                minX, maxX = 24 - s.X, v.X - 24
-            end
-            local minY, maxY
-            if s.Y <= v.Y - margin * 2 then
-                minY, maxY = margin, v.Y - s.Y - margin
-            else
-                minY, maxY = 0, math.max(0, v.Y - topH)
-            end
             return Vector2.new(
-                math.clamp(topLeft.X, minX, math.max(minX, maxX)),
-                math.clamp(topLeft.Y, minY, math.max(minY, maxY))
+                math.clamp(topLeft.X, margin, math.max(margin, v.X - s.X - margin)),
+                math.clamp(topLeft.Y, margin, math.max(margin, v.Y - s.Y - margin))
             )
         end,
     })
