@@ -2427,10 +2427,10 @@ local function populateAlwaysTab(tab)
         end)
         if ok and avatar.Parent then avatar.Image = image end
     end)
-    dashText(profileCard, "Hello, " .. tostring(LocalPlayer.DisplayName), 19, 92, 20, 1, 25, 3)
+    dashText(profileCard, "Welcome back, " .. tostring(LocalPlayer.DisplayName), 19, 92, 20, 1, 25, 3)
     local gameLabel = dashText(
         profileCard,
-        "@" .. tostring(LocalPlayer.Name) .. "  ·  Loading experience...",
+        "@" .. tostring(LocalPlayer.Name) .. "  ·  Loading game...",
         13, 92, 48, 1, 20, 2, "Sub"
     )
     Stat.gameName(function(gameName)
@@ -2451,8 +2451,8 @@ local function populateAlwaysTab(tab)
     })
     stack(sideStack, 10)
 
-    local serverTitle = dashText(serverCard, "Server", 16, 16, 13, 1, 22, 3)
-    local serverSub = dashText(serverCard, "Information on the session you're currently in", 11, 16, 37, 1, 16, 1, "Sub")
+    local serverTitle = dashText(serverCard, "Live Session", 16, 16, 13, 1, 22, 3)
+    local serverSub = dashText(serverCard, "A quick look at this game server", 11, 16, 37, 1, 16, 1, "Sub")
     local metricGrid = mk("Frame", {
         Name="ServerMetrics", Position=UDim2.fromOffset(14,68),
         Size=UDim2.new(1,-28,0,132), BackgroundTransparency=1,
@@ -2476,10 +2476,10 @@ local function populateAlwaysTab(tab)
         return {Frame=tile, Value=val}
     end
 
-    local playersMetric = metric(metricGrid, "Players", tostring(#Players:GetPlayers()).." playing", 1)
-    local maxMetric = metric(metricGrid, "Maximum Players", tostring(Players.MaxPlayers).." players", 2)
-    local pingMetric = metric(metricGrid, "Latency", tostring(Metrics.ping).." ms", 3)
-    local regionMetric = metric(metricGrid, "Server Region", "Unavailable", 4)
+    local playersMetric = metric(metricGrid, "Players here", tostring(#Players:GetPlayers()).." playing", 1)
+    local maxMetric = metric(metricGrid, "Server capacity", tostring(Players.MaxPlayers).." players", 2)
+    local pingMetric = metric(metricGrid, "Ping", tostring(Metrics.ping).." ms", 3)
+    local regionMetric = metric(metricGrid, "Region", "Unavailable", 4)
 
     local sessionTile = mk("Frame", {
         Name="SessionTile", Position=UDim2.new(0,14,0,210),
@@ -2487,7 +2487,7 @@ local function populateAlwaysTab(tab)
         BackgroundTransparency=0.18, BorderSizePixel=0, Parent=serverCard,
     })
     round(sessionTile, 8)
-    dashText(sessionTile, "In server for", 11, 12, 8, 1, 15, 2, "Sub")
+    dashText(sessionTile, "Time in session", 11, 12, 8, 1, 15, 2, "Sub")
     local sessionValue = dashText(sessionTile, Stat.session(), 14, 12, 27, 1, 20, 3)
 
     local function refreshServer()
@@ -2529,7 +2529,7 @@ local function populateAlwaysTab(tab)
     -- friends against the players in this exact server.
     local friendsCard = dashCard(sideStack, "FriendsCard", 160)
     dashText(friendsCard, "Friends", 16, 16, 12, 1, 22, 3)
-    dashText(friendsCard, "Find out what your friends are currently doing", 11, 16, 36, 1, 28, 1, "Sub")
+    dashText(friendsCard, "See which friends are around", 11, 16, 36, 1, 28, 1, "Sub")
     local friendsGrid = mk("Frame", {
         Name="FriendsMetrics", Position=UDim2.fromOffset(14,76),
         Size=UDim2.new(1,-28,0,68), BackgroundTransparency=1,
@@ -2540,8 +2540,8 @@ local function populateAlwaysTab(tab)
     friendLayout.CellSize = UDim2.new(0.5,-4,1,0)
     friendLayout.SortOrder = Enum.SortOrder.LayoutOrder
     friendLayout.Parent = friendsGrid
-    local inServerMetric = metric(friendsGrid, "In Server", "Loading...", 1)
-    local offlineMetric = metric(friendsGrid, "Offline", "Loading...", 2)
+    local inServerMetric = metric(friendsGrid, "Here with you", "Loading...", 1)
+    local offlineMetric = metric(friendsGrid, "Not in this server", "Loading...", 2)
     local friendStatus = dashText(friendsCard, "Updating friend status...", 10, 16, 145, 1, 12, 1, "Sub")
 
     local function refreshFriends()
