@@ -1365,12 +1365,29 @@ function Cactus:MakeWindow(cfg)
     local content = mk("Frame", {Name="Content", Size=UDim2.fromScale(1,1), BackgroundTransparency=1, ClipsDescendants=true, ZIndex=22, Parent=contentWrap})
     Window.Content = content
 
-    -- Resize Grip
-    local resizeGrip = mk("TextButton", {Name="ResizeGrip", AnchorPoint=Vector2.new(1,1), Position=UDim2.new(1,-10,1,-10), Size=UDim2.fromOffset(20,20), BackgroundTransparency=1, ZIndex=40, Parent=winClip})
-    local resizeGlyph = makeIcon(resizeGrip, "chevron-right", 12, "Sub", {AnchorPoint=Vector2.new(1,1), Position=UDim2.new(1,-2,1,-2), Rotation=45, ZIndex=41})
-    resizeGlyph.Image.ZIndex = 41 resizeGlyph.Glyph.ZIndex = 41 resizeGlyph.Image.Rotation = 45 resizeGlyph.Glyph.Rotation = 45
-    local resizing, resizeStart, fullH = false, nil, baseH
-    resizeGrip.InputBegan:Connect(function(input) if not isPointer(input) then return end if Window.Hidden or Window.Minimized then return end resizing = true resizeStart = v2(input) end)
+    -- Bottom-center resize bar (pill style, like the supplied reference).
+    -- The shell and card are resized together so the window's clipping bounds,
+    -- hitboxes, sidebar and content all follow the new dimensions.
+    local resizeGrip = mk("TextButton", {
+        Name="ResizeGrip", AnchorPoint=Vector2.new(0.5,1),
+        Position=UDim2.new(0.5,0,1,-2), Size=UDim2.fromOffset(84,22),
+        BackgroundTransparency=1, Text="", Active=true, ZIndex=80, Parent=winClip,
+    })
+    local resizePill = mk("Frame", {
+        Name="ResizePill", AnchorPoint=Vector2.new(0.5,0.5),
+        Position=UDim2.fromScale(0.5,0.5), Size=UDim2.fromOffset(54,4),
+        BackgroundColor3=Pal.Sub, BackgroundTransparency=0.12,
+        Active=false, ZIndex=81, Parent=resizeGrip,
+    })
+    round(resizePill, 4)
+    local resizing, resizeStart, startW, startH = false, nil, baseW, baseH
+    resizeGrip.InputBegan:Connect(function(input)
+        if not isPointer(input) or Window.Hidden or Window.Minimized then return end
+        resizing = true
+        resizeStart = v2(input)
+        startW, startH = winCard.AbsoluteSize.X / math.max(uiScale.Scale, 0.01), winCard.AbsoluteSize.Y / math.max(uiScale.Scale, 0.01)
+        play(resizePill, 0.12, {Size=UDim2.fromOffset(68,5), BackgroundTransparency=0})
+    end)
     keep(UserInputService.InputChanged:Connect(function(input)
         if not resizing then return end
         local isMouse = input.UserInputType == Enum.UserInputType.MouseMovement and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
@@ -1378,11 +1395,80 @@ function Cactus:MakeWindow(cfg)
         if not isMouse and not isTouch then return end
         local d = Vector2.new(input.Position.X, input.Position.Y) - resizeStart
         local sc = math.max(uiScale.Scale, 0.01)
-        local newW = math.max(math.floor((baseW * sc) + d.X), math.floor(baseW * 0.55 * sc))
-        local newH = math.max(math.floor((fullH * sc) + d.Y), math.floor((topH + 120) * sc))
-        winCard.Size = UDim2.fromOffset(math.floor(newW / sc), math.floor(newH / sc))
+        local v = viewport()
+        local maxW = math.max(300, (v.X - 20) / sc)
+        local maxH = math.max(topH + 120, (v.Y - 20) / sc)
+        local newW = math.clamp(startW + d.X / sc, math.min(360, maxW), maxW)
+        local newH = math.clamp(startH + d.Y / sc, topH + 120, maxH)
+        local sizeNow = UDim2.fromOffset(math.floor(newW), math.floor(newH))
+        shell.Size = sizeNow
+        winCard.Size = UDim2.fromScale(1,1)
+        -- Keep the whole resized window on-screen and preserve its center.
+        local abs = shell.AbsolutePosition
+        local px = math.clamp(abs.X, 4, math.max(4, v.X - newW * sc - 4))
+        local py = math.clamp(abs.Y, 4, math.max(4, v.Y - newH * sc - 4))
+        shell.Position = UDim2.fromOffset(px + newW * sc / 2, py + newH * sc / 2)
     end))
-    keep(UserInputService.InputEnded:Connect(function(input) if not resizing then return end if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end resizing = false end))
+    keep(UserInputService.InputEnded:Connect(function(input)
+        if not resizing or (input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch) then return end
+        resizing = false
+        play(resizePill, 0.16, {Size=UDim2.fromOffset(54,4), BackgroundTransparency=0.12})
+    end))
+
+    -- Recovery drag handle lives on the ScreenGui, not inside the clipped window.
+    -- It stays reachable when the window is partly off-screen and flips to the
+    -- top edge whenever the bottom edge would be hidden.
+    local recoveryBar = mk("TextButton", {
+        Name="RecoveryDragBar", AnchorPoint=Vector2.new(0.5,0.5),
+        Size=UDim2.fromOffset(76,18), BackgroundTransparency=1,
+        Text="", Active=true, Visible=false, ZIndex=260, Parent=Root,
+    })
+    local recoveryPill = mk("Frame", {
+        AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5),
+        Size=UDim2.fromOffset(54,5), BackgroundColor3=Pal.Text,
+        BackgroundTransparency=0.08, ZIndex=261, Parent=recoveryBar,
+    })
+    round(recoveryPill, 5)
+    local recoveryDragging, recoveryInput, recoveryStart, recoveryOrigin = false, nil, nil, nil
+    recoveryBar.InputBegan:Connect(function(input)
+        if not isPointer(input) or Window.Hidden or Window.Minimized then return end
+        recoveryDragging = true
+        recoveryInput = input
+        recoveryStart = v2(input)
+        recoveryOrigin = shell.AbsolutePosition
+    end)
+    keep(UserInputService.InputChanged:Connect(function(input)
+        if not recoveryDragging then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        local delta = Vector2.new(input.Position.X, input.Position.Y) - recoveryStart
+        local sc = math.max(uiScale.Scale, 0.01)
+        local v, absSize = viewport(), shell.AbsoluteSize
+        local x = math.clamp(recoveryOrigin.X + delta.X, 4, math.max(4, v.X - absSize.X - 4))
+        local y = math.clamp(recoveryOrigin.Y + delta.Y, 4, math.max(4, v.Y - absSize.Y - 4))
+        shell.Position = UDim2.fromOffset(x + absSize.X/2, y + absSize.Y/2)
+    end))
+    keep(UserInputService.InputEnded:Connect(function(input)
+        if recoveryDragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+            recoveryDragging = false
+            recoveryInput, recoveryStart, recoveryOrigin = nil, nil, nil
+        end
+    end))
+    local recoveryFollow
+    recoveryFollow = RunService.RenderStepped:Connect(function()
+        if not shell.Parent then recoveryBar:Destroy() recoveryFollow:Disconnect() return end
+        if Window.Hidden or Window.Minimized or not shell.Visible then recoveryBar.Visible = false return end
+        local v, pos, sz = viewport(), shell.AbsolutePosition, shell.AbsoluteSize
+        local outside = pos.X < 0 or pos.Y < 0 or pos.X + sz.X > v.X or pos.Y + sz.Y > v.Y
+        recoveryBar.Visible = outside
+        if outside and not recoveryDragging then
+            local x = math.clamp(pos.X + sz.X/2, 44, v.X - 44)
+            local bottomIsHidden = pos.Y + sz.Y > v.Y - 24
+            local y = bottomIsHidden and (pos.Y + 10) or (pos.Y + sz.Y - 10)
+            y = math.clamp(y, 12, v.Y - 12)
+            play(recoveryBar, 0.18, {Position=UDim2.fromOffset(x,y)}, Enum.EasingStyle.Quart)
+        end
+    end)
+    keep(recoveryFollow)
 
     -- Edge launcher: compact square at rest, smoothly expands sideways.
     local launcherCollapsedW = 48
@@ -1493,7 +1579,9 @@ function Cactus:MakeWindow(cfg)
     local placed = false
     local function fitScale()
         local v = viewport()
-        local fit = math.min((v.X - 20) / baseW, (v.Y - 20) / baseH, 1)
+        local logicalW = shell.Size.X.Offset > 0 and shell.Size.X.Offset or baseW
+        local logicalH = shell.Size.Y.Offset > 0 and shell.Size.Y.Offset or baseH
+        local fit = math.min((v.X - 20) / logicalW, (v.Y - 20) / logicalH, 1)
         return math.max(fit, 0.5) * Window.Scale
     end
     local activeScale = 1
@@ -1821,7 +1909,7 @@ local function extendElements(E, ctx)
         bind(chip, "BackgroundColor3", "Elevated") chip.BackgroundTransparency = 0 round(chip, 6)
         local obj = {Value=o.Default, Binding=false, Locked=false} function obj:IsLocked() return obj.Locked == true end function obj:SetLocked(v) obj.Locked = v and true or false return obj end
         local banned = {[Enum.KeyCode.Unknown]=true, [Enum.KeyCode.Return]=true, [Enum.KeyCode.Tab]=true}
-        local function refresh() local t = obj.Binding and "..." or (obj.Value and keyText(obj.Value) or "None") chip.Text = t local w = math.max(50, #t * 8 + 22) play(chip, 0.25, {Size = UDim2.fromOffset(w, 26)}, Enum.EasingStyle.Back) if kbVisible then kbRebuild() end end
+        local function refresh() local t = obj.Binding and "Press key" or (obj.Value and keyText(obj.Value) or "None") chip.Text = t local w = math.max(50, #t * 8 + 22) play(chip, 0.25, {Size = UDim2.fromOffset(w, 26)}, Enum.EasingStyle.Back) if kbVisible then kbRebuild() end end
         function obj:Set(k, silent) if typeof(k) == "string" then k = Enum.KeyCode[k] or Enum.UserInputType[k] or nil end local old = obj.Value obj.Value = k obj.Binding = false refresh() if not silent then queueSave() end if old ~= k and type(o.OnChange) == "function" then local ok, err = pcall(o.OnChange, k) if not ok then Cactus:MakeNotification({Name=label.." bind", Content=errorText(err), Type="Warning", Time=4}) end end end
         function obj:Get() return obj.Value end
         chip.InputBegan:Connect(function(input) if not isPointer(input) then return end if obj:IsLocked() then return end if activeBindCapture and activeBindCapture ~= obj then activeBindCapture.Binding = false activeBindCapture = nil end activeBindCapture = obj obj.Binding = true refresh() end)
