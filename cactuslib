@@ -727,80 +727,151 @@ end
 
 spawnNote = function(entry)
     local cfg, handle = entry.cfg, entry.handle
-    local color = Status[entry.kind]
-    local w = stackWidth()
+    local w = math.clamp(stackWidth() + 30, 290, 390)
     local c = cornerOf()
     local xOff, yOff = edgeOffset(c)
     local spawnX, spawnY = spawnOffset(c)
-
+    local actions = cfg.Actions or cfg.Buttons or {}
+    local hasActions = type(actions) == "table" and #actions > 0
+    local bodyText = tostring(cfg.Content or "")
+    local titleText = tostring(cfg.Name or cfg.Title or "Notification")
     local n = {
-        key = entry.key, count = entry.count, handle = handle, height = 70, depth = 0,
-        time = math.max(1, tonumber(cfg.Time) or Notes.duration), sticky = cfg.Sticky == true,
+        key = entry.key, count = entry.count, handle = handle, height = 88, depth = 0,
+        time = math.max(1, tonumber(cfg.Time) or Notes.duration),
+        sticky = cfg.Sticky == true or hasActions,
         spawned = false, dragging = false, hover = false, dying = false,
+        custom = hasActions,
     }
     n.expires = os.clock() + n.time
-    local content   = tostring(cfg.Content or "")
-    local titleText = tostring(cfg.Name or cfg.Title or "Notification")
 
     local frame = mk("CanvasGroup", {
-        Name = "Note", AnchorPoint = Vector2.new(c.ax, c.ay),
-        Position    = UDim2.new(c.ax, xOff + spawnX, c.ay, yOff + spawnY),
-        Size        = UDim2.fromOffset(w, n.height),
-        BackgroundColor3 = Color3.fromRGB(26, 26, 28), BackgroundTransparency = 0.05, GroupTransparency = 1, Parent = noteLayer,
+        Name = hasActions and "PromptNotification" or "Notification",
+        AnchorPoint = Vector2.new(c.ax, c.ay),
+        Position = UDim2.new(c.ax, xOff + spawnX, c.ay, yOff + spawnY),
+        Size = UDim2.fromOffset(w, n.height),
+        BackgroundColor3 = Color3.fromRGB(39, 52, 70),
+        BackgroundTransparency = 0.03, GroupTransparency = 1,
+        ZIndex = 300, Parent = noteLayer,
     })
-    round(frame, 12)
-    local frameStroke = mk("UIStroke", { Thickness = 1, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Color3.fromRGB(50, 50, 55), Parent = frame })
+    round(frame, 10)
+    local frameStroke = mk("UIStroke", {
+        Thickness = 1, Transparency = 0.78,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        Color = Color3.fromRGB(105, 120, 140), Parent = frame,
+    })
+    n.scaleObj = mk("UIScale", {Scale = 0.92, Parent = frame})
 
-    local scaleObj = mk("UIScale", {Scale = 0.86, Parent = frame})
-    n.scaleObj = scaleObj
+    local iconWrap = mk("Frame", {
+        Position = UDim2.fromOffset(14, 16), Size = UDim2.fromOffset(24, 24),
+        BackgroundTransparency = 1, ZIndex = 302, Parent = frame,
+    })
+    local icon = makeIcon(iconWrap, cfg.Icon or firstIcon(StatusIcons[entry.kind]) or "zap",
+        20, false, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 303})
+    icon.Color(Color3.fromRGB(245, 248, 255))
 
-    local iconWrap = mk("Frame", {Position = UDim2.fromOffset(16, 0), AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.fromOffset(28, 28), BackgroundTransparency = 1, ZIndex = 5, Parent = frame})
-    local icon = makeIcon(iconWrap, cfg.Icon or firstIcon(StatusIcons[entry.kind]) or "bell", 22, false, {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 6})
-    icon.Color(Color3.fromRGB(240, 240, 240))
-    
-    local textHolder = mk("Frame", {Position = UDim2.fromOffset(60, 0), AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.new(1, -76, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Parent = frame})
-    mk("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Left, VerticalAlignment = Enum.VerticalAlignment.Center, Parent = textHolder})
+    local title = tx("TextLabel", {
+        Name = "Title", Text = titleText, TextSize = 14, Font = Fonts[currentFont][3],
+        Position = UDim2.fromOffset(56, 14), Size = UDim2.new(1, -94, 0, 22),
+        TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+        ZIndex = 303, Parent = frame,
+    }, 3)
+    title.TextColor3 = Color3.fromRGB(250, 252, 255)
 
-    local title = tx("TextLabel", {Text = titleText, TextSize = 14, Font = Fonts[currentFont][3], Size = UDim2.new(1, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, LayoutOrder = 1, ZIndex = 5, Parent = textHolder}, 3)
-    title.TextColor3 = Color3.new(1, 1, 1)
+    local close = tx("TextButton", {
+        Name = "Dismiss", Text = "×", TextSize = 19,
+        Position = UDim2.new(1, -38, 0, 8), Size = UDim2.fromOffset(28, 28),
+        BackgroundTransparency = 1, ZIndex = 304, Parent = frame,
+    }, 3)
+    close.TextColor3 = Color3.fromRGB(245, 248, 255)
+    close.Activated:Connect(function() dismissNote(n) end)
+    close.MouseEnter:Connect(function() play(close, 0.12, {BackgroundTransparency = 0.72, BackgroundColor3 = Color3.fromRGB(95, 110, 130)}) end)
+    close.MouseLeave:Connect(function() play(close, 0.15, {BackgroundTransparency = 1}) end)
 
-    local body = tx("TextLabel", {Text = content, TextSize = 12, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Visible = content ~= "", LayoutOrder = 2, ZIndex = 5, Parent = textHolder}, 1)
-    body.TextColor3 = Color3.fromRGB(160, 160, 160)
+    local body = tx("TextLabel", {
+        Name = "Content", Text = bodyText, TextSize = 12,
+        Position = UDim2.fromOffset(56, 42), Size = UDim2.new(1, -78, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+        Visible = bodyText ~= "", ZIndex = 303, Parent = frame,
+    }, 1)
+    body.TextColor3 = Color3.fromRGB(218, 225, 235)
 
-    local barWrap = mk("Frame", {AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, 0), Size = UDim2.new(1, -24, 0, 2), BackgroundColor3 = Color3.fromRGB(40, 40, 45), Visible = not n.sticky, ZIndex = 3, Parent = frame})
-    round(barWrap, 1)
-    n.bar = mk("Frame", {Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255), ZIndex = 4, Parent = barWrap})
-    round(n.bar, 1)
+    if hasActions then
+        local actionRow = mk("Frame", {
+            Name = "Actions", AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, 56, 1, -12), Size = UDim2.new(1, -72, 0, 36),
+            BackgroundTransparency = 1, ZIndex = 304, Parent = frame,
+        })
+        mk("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Left,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder,
+            Parent = actionRow,
+        })
+        for i, action in ipairs(actions) do
+            local label = tostring(action.Name or action.Label or (i == 1 and "Proceed" or "Undo"))
+            local textSize = TextService:GetTextSize(label, 12, Fonts[currentFont][1], Vector2.new(180, 30))
+            local btn = tx("TextButton", {
+                Name = "Action_" .. i, Text = label, TextSize = 12,
+                Size = UDim2.fromOffset(math.clamp(textSize.X + 30, 72, 120), 36),
+                BackgroundTransparency = action.Primary and 0 or 1,
+                LayoutOrder = i, ZIndex = 305, Parent = actionRow,
+            }, action.Primary and 3 or 2)
+            round(btn, 5)
+            if action.Primary then
+                btn.BackgroundColor3 = Color3.fromRGB(83, 99, 122)
+                btn.TextColor3 = Color3.fromRGB(250, 252, 255)
+            else
+                btn.TextColor3 = Color3.fromRGB(225, 232, 242)
+            end
+            btn.Activated:Connect(function()
+                if n.dying then return end
+                dismissNote(n)
+                if type(action.Callback) == "function" then
+                    task.spawn(function()
+                        local ok, err = pcall(action.Callback)
+                        if not ok then Cactus:MakeNotification({Name = "Action failed", Content = tostring(err), Type = "Error"}) end
+                    end)
+                end
+            end)
+        end
+    end
 
     n.frame, n.title, n.body = frame, title, body
-
-    frame.MouseEnter:Connect(function() n.hover = true tryExpand() play(frameStroke, 0.15, {Color = Color3.fromRGB(80, 80, 85), Transparency = 0.2}) end)
-    frame.MouseLeave:Connect(function() n.hover = false tryCollapse() play(frameStroke, 0.2, {Color = Color3.fromRGB(50, 50, 55), Transparency = 0.6}) end)
+    frame.MouseEnter:Connect(function()
+        n.hover = true
+        tryExpand()
+        play(frameStroke, 0.15, {Transparency = 0.48})
+    end)
+    frame.MouseLeave:Connect(function()
+        n.hover = false
+        tryCollapse()
+        play(frameStroke, 0.2, {Transparency = 0.78})
+    end)
 
     task.defer(function()
         if n.dying or not frame.Parent then return end
-        if content ~= "" then
-            local sz = TextService:GetTextSize(content, 12, Fonts[currentFont][1], Vector2.new(w - 76, 1000))
-            local lines = math.clamp(math.ceil(sz.Y / 15), 1, 3)
-            body.Size = UDim2.new(1, 0, 0, lines * 15)
-            n.height = 20 + 18 + 4 + (lines * 15) + 20
-        else n.height = 60 end
-        iconWrap.Position = UDim2.new(0, 16, 0.5, 0)
+        local bodyH = 0
+        if bodyText ~= "" then
+            local sz = TextService:GetTextSize(bodyText, 12, Fonts[currentFont][1], Vector2.new(w - 82, 1000))
+            bodyH = math.max(15, math.min(60, math.ceil(sz.Y / 15) * 15))
+            body.Size = UDim2.new(1, -78, 0, bodyH)
+        end
+        n.height = hasActions and (42 + bodyH + 58) or math.max(76, 42 + bodyH + 18)
         if n.spawned then layoutAll(true) end
     end)
 
     table.insert(Notes.active, 1, n)
     if entry.dedupe then Notes.byKey[n.key] = n end
     handle.n = n
-
     task.delay(0.01, function()
         if n.dying or not frame.Parent then return end
         n.spawned = true
         layoutAll(true)
-        play(frame, 0.4, {GroupTransparency = 0}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+        play(frame, 0.38, {GroupTransparency = 0}, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
     end)
-
-    ensureNoteLoop()
+    if not n.sticky then ensureNoteLoop() end
     return n
 end
 
@@ -857,12 +928,25 @@ function Cactus:MakeNotification(cfg)
     function handle:SetTitle(t) if handle.n and handle.n.title then handle.n.title.Text = tostring(t) end end
     function handle:SetContent(t) if handle.n and handle.n.body then handle.n.body.Text = tostring(t) end end
     local entry = {cfg = cfg, kind = kind, key = key, count = 1, handle = handle, dedupe = dedupe}
-    if #Notes.active >= Notes.max then Notes.queue[#Notes.queue + 1] = entry if dedupe then Notes.queuedKey[key] = entry end
-    else spawnNote(entry) end
+    if Notes.suspended or #Notes.active >= Notes.max then
+        Notes.queue[#Notes.queue + 1] = entry
+        if dedupe then Notes.queuedKey[key] = entry end
+    else
+        spawnNote(entry)
+    end
     return handle
 end
 
 function Cactus:Notify(cfg) return Cactus:MakeNotification(cfg) end
+function Cactus:Prompt(cfg)
+    cfg = cfg or {}
+    cfg.Sticky = true
+    cfg.Actions = cfg.Actions or cfg.Buttons or {
+        {Name = "Proceed", Primary = true},
+        {Name = "Undo"},
+    }
+    return Cactus:MakeNotification(cfg)
+end
 function Cactus:SetNotificationLimit(n) Notes.max = math.clamp(math.floor(tonumber(n) or 5), 1, 10) end
 function Cactus:SetNotificationTime(s) Notes.duration = math.clamp(tonumber(s) or 4, 1, 30) end
 function Cactus:SetNotificationPosition(name)
@@ -1084,6 +1168,7 @@ local ALWAYS_ICON = "cactus" local ALWAYS_NAME = "Home - CactusLib" local SEARCH
 
 function Cactus:MakeWindow(cfg)
     cfg = cfg or {}
+    Notes.suspended = cfg.IntroEnabled ~= false
     local title = tostring(cfg.Name or "CactusLib")
     local subtitle = cfg.Subtitle ~= nil and tostring(cfg.Subtitle) or ""
     local mobile = Cactus.IsMobile
@@ -1355,11 +1440,9 @@ function Cactus:MakeWindow(cfg)
     if Hooks.attach then Hooks.attach(Window)
     else Hooks._pending = Hooks._pending or {} Hooks._pending[#Hooks._pending + 1] = Window end
 
-    -- Show the window immediately when AutoShow is enabled.
-    -- Init() still runs afterward to populate the built-in tab and finish setup.
-    if Cactus.AutoShow then
-        Window.Show()
-    elseif Cactus.ShowLauncher then
+    -- Visibility is controlled by Init() after the intro animation completes.
+    -- This prevents the main window from appearing underneath/over the loading screen.
+    if not Cactus.AutoShow and Cactus.ShowLauncher then
         showLauncher(true)
     end
 
@@ -1927,7 +2010,12 @@ function ElementFactory(Window, Tab, parent, sectionName)
 end
 
 local function loadingScreen(cfg, title, done)
-    if cfg.IntroEnabled == false then done() return end
+    local function finishIntro()
+        Notes.suspended = false
+        if promoteQueue then promoteQueue() end
+        done()
+    end
+    if cfg.IntroEnabled == false then finishIntro() return end
     local layer = mk("Frame", {Name="Loading", Size=UDim2.fromScale(1,1), BackgroundColor3=Color3.new(0,0,0), BackgroundTransparency=1, ZIndex=400, Parent=Root})
     local card = mk("CanvasGroup", {AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5), Size=UDim2.fromOffset(280,120), GroupTransparency=1, ZIndex=401, Parent=layer})
     bind(card, "BackgroundColor3", "Bg") round(card, 12) outline(card, "Stroke", 1.2, 0.1) local cardScale = mk("UIScale", {Scale=0.88, Parent=card})
@@ -1935,7 +2023,7 @@ local function loadingScreen(cfg, title, done)
     local rail = mk("Frame", {AnchorPoint=Vector2.new(0.5,0), Position=UDim2.new(0.5,0,0,60), Size=UDim2.new(1,-60,0,4), ZIndex=402, Parent=card}) bind(rail, "BackgroundColor3", "Elevated") round(rail, 2)
     local bar = mk("Frame", {Size=UDim2.new(0,0,1,0), BackgroundColor3=Color3.new(1,1,1), ZIndex=403, Parent=rail}) round(bar, 2) accentGradient(bar, 0)
     play(layer, 0.3, {BackgroundTransparency = 0.45}) fadeGroup(card, 0.32, 0) play(cardScale, 0.5, {Scale = 1}, Enum.EasingStyle.Back)
-    task.spawn(function() play(bar, 0.9, {Size = UDim2.new(1, 0, 1, 0)}, Enum.EasingStyle.Quint) task.wait(1.0) fadeGroup(card, 0.28, 1, Enum.EasingStyle.Quart, Enum.EasingDirection.In) play(cardScale, 0.3, {Scale = 1.06}) play(layer, 0.3, {BackgroundTransparency = 1}) task.wait(0.22) play(cardScale, 0.22, {Scale = 0.9}) task.wait(0.24) layer:Destroy() done() end)
+    task.spawn(function() play(bar, 0.9, {Size = UDim2.new(1, 0, 1, 0)}, Enum.EasingStyle.Quint) task.wait(1.0) fadeGroup(card, 0.28, 1, Enum.EasingStyle.Quart, Enum.EasingDirection.In) play(cardScale, 0.3, {Scale = 1.06}) play(layer, 0.3, {BackgroundTransparency = 1}) task.wait(0.22) play(cardScale, 0.22, {Scale = 0.9}) task.wait(0.24) layer:Destroy() finishIntro() end)
 end
 
 function Cactus:SetKeySystem(cfg)
