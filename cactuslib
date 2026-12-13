@@ -1225,7 +1225,7 @@ Cactus.Started = os.clock()
 -- WINDOW CONSTRUCTION (V9 Revamp - Player Pill Inside)
 -- =========================================================
 local Hooks = {attach=nil, _pending=nil}
-local Sizes = {desktop={w=700,h=480,topH=50, sideW=200}, mobile={w=540,h=360,topH=46, sideW=160}}
+local Sizes = {desktop={w=900,h=560,topH=50, sideW=210}, mobile={w=540,h=360,topH=46, sideW=160}}
 local ALWAYS_ICON = "cactus" local ALWAYS_NAME = "Home - CactusLib" local SEARCH_ICON = "searchicon"
 
 function Cactus:MakeWindow(cfg)
@@ -1661,81 +1661,67 @@ function Cactus:MakeWindow(cfg)
     makeDraggable({grabStrip}, shell, {
         smoothing = mobile and 34 or 28,
         maxVelocity = 0,
+        canDrag = function() return not isFullscreen end,
         clamp = function(topLeft)
-            -- Mobile: allow the window to be dragged partly or fully beyond
-            -- the screen edge without an automatic snap-back.
             if mobile then return topLeft end
-
-            -- Desktop: keep the complete window inside the viewport.
             local v = viewport()
-            local s = shell.AbsoluteSize
+            local sz = shell.AbsoluteSize
             local margin = 4
             return Vector2.new(
-                math.clamp(topLeft.X, margin, math.max(margin, v.X - s.X - margin)),
-                math.clamp(topLeft.Y, margin, math.max(margin, v.Y - s.Y - margin))
+                math.clamp(topLeft.X, margin, math.max(margin, v.X - sz.X - margin)),
+                math.clamp(topLeft.Y, margin, math.max(margin, v.Y - sz.Y - margin))
             )
         end,
     })
 
-
-    local recoveryBar = mk("TextButton", {
-        Name="RecoveryDragBar", AnchorPoint=Vector2.new(0.5,0.5),
-        Size=UDim2.fromOffset(76,18), BackgroundTransparency=1,
-        Text="", Active=true, Visible=false, ZIndex=180, Parent=Root,
+    -- External recovery handle: visual pill is anchored below the window,
+    -- but its drag target is the window shell, never the pill itself.
+    local recoveryHandle = mk("TextButton", {
+        Name="ExternalWindowDragHandle", AnchorPoint=Vector2.new(0.5,0.5),
+        Size=UDim2.fromOffset(82,20), BackgroundTransparency=1,
+        Text="", AutoButtonColor=false, Active=true, Visible=false,
+        ZIndex=300, Parent=Root,
     })
     local recoveryPill = mk("Frame", {
-        AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5),
-        Size=UDim2.fromOffset(54,5), BackgroundColor3=Pal.Text,
-        BackgroundTransparency=0.08, ZIndex=181, Parent=recoveryBar,
+        Name="Pill", AnchorPoint=Vector2.new(0.5,0.5),
+        Position=UDim2.fromScale(0.5,0.5), Size=UDim2.fromOffset(58,5),
+        BackgroundColor3=Pal.Sub, BackgroundTransparency=0.12,
+        BorderSizePixel=0, ZIndex=301, Parent=recoveryHandle,
     })
     round(recoveryPill, 4)
-
-    local recoveryDragging, recoveryStart, recoveryOrigin = false, nil, nil
-    recoveryBar.InputBegan:Connect(function(input)
-        if not isPointer(input) or not shell.Visible then return end
-        recoveryDragging = true
-        recoveryStart = Vector2.new(input.Position.X, input.Position.Y)
-        recoveryOrigin = shell.AbsolutePosition
-    end)
-    keep(UserInputService.InputChanged:Connect(function(input)
-        if not recoveryDragging then return end
-        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        local delta = Vector2.new(input.Position.X, input.Position.Y) - recoveryStart
-        local v, sizeNow = viewport(), shell.AbsoluteSize
-        local px = recoveryOrigin.X + delta.X
-        local py = recoveryOrigin.Y + delta.Y
-        if not mobile then
-            px = math.clamp(px, 4, math.max(4, v.X - sizeNow.X - 4))
-            py = math.clamp(py, 4, math.max(4, v.Y - sizeNow.Y - 4))
-        end
-        shell.Position = UDim2.fromOffset(px + sizeNow.X/2, py + sizeNow.Y/2)
-    end))
-    keep(UserInputService.InputEnded:Connect(function(input)
-        if recoveryDragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-            recoveryDragging, recoveryStart, recoveryOrigin = false, nil, nil
-        end
-    end))
-    local recoveryFollow = RunService.RenderStepped:Connect(function()
-        if not shell.Parent then
-            recoveryBar:Destroy()
-            recoveryFollow:Disconnect()
+    makeDraggable({recoveryHandle}, shell, {
+        smoothing=mobile and 34 or 28, maxVelocity=0,
+        canDrag=function() return not isFullscreen and not Window.Hidden and not Window.Minimized end,
+        clamp=function(topLeft)
+            if mobile then return topLeft end
+            local v, sz = viewport(), shell.AbsoluteSize
+            local margin=4
+            return Vector2.new(
+                math.clamp(topLeft.X, margin, math.max(margin, v.X-sz.X-margin)),
+                math.clamp(topLeft.Y, margin, math.max(margin, v.Y-sz.Y-margin))
+            )
+        end,
+    })
+    keep(RunService.RenderStepped:Connect(function()
+        if not recoveryHandle.Parent then return end
+        if Window.Hidden or Window.Minimized or isFullscreen or not shell.Visible then
+            recoveryHandle.Visible=false
             return
         end
-        if not shell.Visible or Window.Hidden or Window.Minimized then
-            recoveryBar.Visible = false
-            return
+        local v=viewport()
+        local pos, sz=shell.AbsolutePosition, shell.AbsoluteSize
+        local centerX=math.clamp(pos.X+sz.X*0.5, 44, math.max(44,v.X-44))
+        local below=pos.Y+sz.Y+10
+        local y
+        if below > v.Y-8 then
+            y=v.Y-12
+        else
+            y=below
         end
-        local v, pos, sizeNow = viewport(), shell.AbsolutePosition, shell.AbsoluteSize
-        recoveryBar.Visible = true
-        local x = math.clamp(pos.X + sizeNow.X/2, 40, math.max(40, v.X - 40))
-        local bottomOutside = pos.Y + sizeNow.Y + 20 > v.Y
-        local y = bottomOutside and (pos.Y - 10) or (pos.Y + sizeNow.Y + 10)
-        y = math.clamp(y, 9, math.max(9, v.Y - 9))
-        if not recoveryDragging then
-            recoveryBar.Position = UDim2.fromOffset(x,y)
-        end
-    end)
-    keep(recoveryFollow)
+        y=math.clamp(y,10,math.max(10,v.Y-10))
+        recoveryHandle.Position=UDim2.fromOffset(centerX,y)
+        recoveryHandle.Visible=true
+    end))
 
     Window._parts = {
         shell=shell, winCard=winCard, winClip=winClip, header=header, sidebar=sidebar, sideBg=sideBg,
@@ -2373,160 +2359,143 @@ local function populateAlwaysTab(tab)
     local Window = tab.Window or Cactus.Windows[1]
     if not Window then return end
 
-    local mobile = Window._parts and Window._parts.mobile or UserInputService.TouchEnabled
-    local page = tab.Scroll
+    -- Use one custom dashboard surface so the Home page can match the
+    -- reference layout instead of stacking ordinary library controls.
+    local section = tab:AddSection({Name="Dashboard", Collapsible=false})
+    local holder = section.Holder
+    local head = holder:FindFirstChildWhichIsA("TextButton")
+    local body = holder:FindFirstChild("Body")
+    if head then head.Visible = false end
+    if body then body.LayoutOrder = 0 end
 
     local dashboard = mk("Frame", {
-        Name="CactusHomeDashboard", Size=UDim2.new(1,0,0,0),
+        Name="CactusDashboard", Size=UDim2.new(1,0,0,0),
         AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1,
-        LayoutOrder=1, ZIndex=24, Parent=page,
+        Parent=body,
     })
     stack(dashboard, 12)
 
-    local function makeCard(parent, height, title, subtitle, accent)
-        local card = mk("Frame", {
-            Size=UDim2.new(1,0,0,height), BackgroundTransparency=0.08,
-            ZIndex=24, Parent=parent,
+    local function dashCard(parent, name, height, tint)
+        local c = mk("Frame", {
+            Name=name, Size=UDim2.new(1,0,0,height),
+            BackgroundColor3=Pal.Surface, BackgroundTransparency=0.08,
+            BorderSizePixel=0, ClipsDescendants=true, Parent=parent,
         })
-        bind(card, "BackgroundColor3", "Surface")
-        round(card, 12)
-        outline(card, "Stroke", 1, 0.55)
-        inset(card, 14, 14, 14, 14)
-
-        local titleLabel = tx("TextLabel", {
-            Text=title, TextSize=15, Size=UDim2.new(1,0,0,20),
-            TextXAlignment=Enum.TextXAlignment.Left,
-            ZIndex=25, Parent=card,
-        }, 3)
-        if subtitle and subtitle ~= "" then
-            local sub = tx("TextLabel", {
-                Text=subtitle, TextSize=11, Position=UDim2.fromOffset(0,22),
-                Size=UDim2.new(1,0,0,30), TextWrapped=true,
-                TextXAlignment=Enum.TextXAlignment.Left,
-                TextYAlignment=Enum.TextYAlignment.Top,
-                ZIndex=25, Parent=card,
-            }, 1, "Sub")
-        end
-        if accent then
-            local strip = mk("Frame", {
-                Size=UDim2.new(0,3,1,-18), Position=UDim2.fromOffset(0,9),
-                BackgroundColor3=accent, ZIndex=26, Parent=card,
+        round(c, 12)
+        outline(c, "Stroke", 1, 0.55)
+        if tint then
+            local wash = mk("Frame", {
+                Size=UDim2.new(1,0,1,0), BackgroundColor3=tint,
+                BackgroundTransparency=0.88, BorderSizePixel=0,
+                ZIndex=1, Parent=c,
             })
-            round(strip, 3)
+            round(wash, 12)
+            local grad = mk("UIGradient", {
+                Rotation=18,
+                Transparency=NumberSequence.new({
+                    NumberSequenceKeypoint.new(0,0.12),
+                    NumberSequenceKeypoint.new(1,1),
+                }),
+                Parent=wash,
+            })
         end
-        return card
+        return c
     end
 
-    local function metric(parent, x, y, w, label, value)
-        local tile = mk("Frame", {
-            Position=UDim2.new(x,0,0,y), Size=UDim2.new(w,-6,0,54),
-            BackgroundTransparency=0.22, ZIndex=26, Parent=parent,
-        })
-        bind(tile, "BackgroundColor3", "Elevated")
-        round(tile, 8)
-        local name = tx("TextLabel", {
-            Text=label, TextSize=11, Position=UDim2.fromOffset(10,7),
-            Size=UDim2.new(1,-20,0,15), TextTruncate=Enum.TextTruncate.AtEnd,
-            ZIndex=27, Parent=tile,
-        }, 1, "Sub")
-        local val = tx("TextLabel", {
-            Text=tostring(value), TextSize=13, Position=UDim2.fromOffset(10,24),
-            Size=UDim2.new(1,-20,0,20), TextTruncate=Enum.TextTruncate.AtEnd,
-            ZIndex=27, Parent=tile,
-        }, 3)
-        return {Set=function(_, v) val.Text=tostring(v) end, Label=name, Value=val}
+    local function dashText(parent, text, size, x, y, w, h, weight, tone)
+        local l = tx("TextLabel", {
+            Text=tostring(text), TextSize=size,
+            Position=UDim2.fromOffset(x,y), Size=UDim2.new(w or 1,0,0,h),
+            TextWrapped=false, TextTruncate=Enum.TextTruncate.AtEnd,
+            ZIndex=5, Parent=parent,
+        }, weight or 2, tone or "Text")
+        return l
     end
 
     -- Profile / current experience banner.
-    local profileCard = mk("Frame", {
-        Name="ProfileBanner", LayoutOrder=1, Size=UDim2.new(1,0,0,88),
-        BackgroundTransparency=0.08, ZIndex=24, Parent=dashboard,
-    })
-    bind(profileCard, "BackgroundColor3", "Surface")
-    round(profileCard, 12)
-    outline(profileCard, "Stroke", 1, 0.55)
+    local profileCard = dashCard(dashboard, "ProfileCard", 88)
     local avatar = mk("ImageLabel", {
-        Name="ProfileAvatar", Position=UDim2.fromOffset(12,10),
-        Size=UDim2.fromOffset(66,66), BackgroundTransparency=0,
-        ScaleType=Enum.ScaleType.Crop, ZIndex=25, Parent=profileCard,
+        Name="Avatar", Position=UDim2.fromOffset(12,10),
+        Size=UDim2.fromOffset(66,66), BackgroundColor3=Pal.Elevated,
+        BorderSizePixel=0, ScaleType=Enum.ScaleType.Crop,
+        ZIndex=5, Parent=profileCard,
     })
-    bind(avatar, "BackgroundColor3", "Elevated")
-    round(avatar, 10)
-    local greeting = tx("TextLabel", {
-        Text="Hello, "..tostring(LocalPlayer.DisplayName),
-        TextSize=17, Position=UDim2.fromOffset(90,17),
-        Size=UDim2.new(1,-104,0,24), TextTruncate=Enum.TextTruncate.AtEnd,
-        ZIndex=26, Parent=profileCard,
-    }, 3)
-    local identity = tx("TextLabel", {
-        Text="@"..tostring(LocalPlayer.Name).."  ·  Loading experience...",
-        TextSize=12, Position=UDim2.fromOffset(90,44),
-        Size=UDim2.new(1,-104,0,20), TextTruncate=Enum.TextTruncate.AtEnd,
-        ZIndex=26, Parent=profileCard,
-    }, 1, "Sub")
+    round(avatar, 11)
     task.spawn(function()
         local ok, image = pcall(function()
             return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
         end)
         if ok and avatar.Parent then avatar.Image = image end
     end)
-    Stat.gameName(function(name)
-        if identity.Parent then
-            identity.Text = "@"..tostring(LocalPlayer.Name).."  ·  "..tostring(name)
+    dashText(profileCard, "Hello, " .. tostring(LocalPlayer.DisplayName), 19, 92, 20, 1, 25, 3)
+    local gameLabel = dashText(
+        profileCard,
+        "@" .. tostring(LocalPlayer.Name) .. "  ·  Loading experience...",
+        13, 92, 48, 1, 20, 2, "Sub"
+    )
+    Stat.gameName(function(gameName)
+        if gameLabel and gameLabel.Parent then
+            gameLabel.Text = "@" .. tostring(LocalPlayer.Name) .. "  ·  " .. tostring(gameName)
         end
     end)
 
-    -- Responsive dashboard columns: two columns on desktop, one on phones.
-    local columns = mk("Frame", {
-        Name="DashboardColumns", LayoutOrder=2, Size=UDim2.new(1,0,0,0),
-        AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1,
-        ZIndex=24, Parent=dashboard,
+    -- Main dashboard row: server information at left, executor/friends at right.
+    local row = mk("Frame", {
+        Name="DashboardCards", Size=UDim2.new(1,0,0,286),
+        BackgroundTransparency=1, Parent=dashboard,
     })
-    local columnLayout = mk("UIListLayout", {
-        FillDirection=mobile and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal,
-        SortOrder=Enum.SortOrder.LayoutOrder,
-        Padding=UDim.new(0,10),
-        Parent=columns,
+    local serverCard = dashCard(row, "ServerCard", 286)
+    local sideStack = mk("Frame", {
+        Name="SideCards", BackgroundTransparency=1,
+        Parent=row,
     })
-    local left = mk("Frame", {
-        Name="LeftColumn", LayoutOrder=1,
-        Size=mobile and UDim2.new(1,0,0,0) or UDim2.new(0.54,-5,0,0),
-        AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1,
-        ZIndex=24, Parent=columns,
-    })
-    stack(left, 10)
-    local right = mk("Frame", {
-        Name="RightColumn", LayoutOrder=2,
-        Size=mobile and UDim2.new(1,0,0,0) or UDim2.new(0.46,-5,0,0),
-        AutomaticSize=Enum.AutomaticSize.Y, BackgroundTransparency=1,
-        ZIndex=24, Parent=columns,
-    })
-    stack(right, 10)
+    stack(sideStack, 10)
 
-    -- Server information card with compact metric tiles.
-    local serverCard = makeCard(left, 198, "Server", "Information on the session you're currently in")
-    serverCard.LayoutOrder = 1
-    local serverGrid = mk("Frame", {
-        Position=UDim2.fromOffset(0,58), Size=UDim2.new(1,0,0,120),
-        BackgroundTransparency=1, ZIndex=26, Parent=serverCard,
+    local serverTitle = dashText(serverCard, "Server", 16, 16, 13, 1, 22, 3)
+    local serverSub = dashText(serverCard, "Information on the session you're currently in", 11, 16, 37, 1, 16, 1, "Sub")
+    local metricGrid = mk("Frame", {
+        Name="ServerMetrics", Position=UDim2.fromOffset(14,68),
+        Size=UDim2.new(1,-28,0,132), BackgroundTransparency=1,
+        Parent=serverCard,
     })
-    local playersTile = metric(serverGrid, 0, 0, 0.5, "Players", tostring(#Players:GetPlayers()).." playing")
-    local maxTile = metric(serverGrid, 0.5, 0, 0.5, "Maximum Players", tostring(Players.MaxPlayers).." player limit")
-    local pingTile = metric(serverGrid, 0, 62, 0.32, "Latency", tostring(Metrics.ping).." ms")
-    local regionTile = metric(serverGrid, 0.34, 62, 0.66, "Server ID", game.JobId ~= "" and game.JobId:sub(1,8) or "Studio")
-    local sessionLine = tx("TextLabel", {
-        Text="In server for  "..Stat.session(),
-        TextSize=11, Position=UDim2.fromOffset(2,180),
-        Size=UDim2.new(1,-4,0,15), TextXAlignment=Enum.TextXAlignment.Left,
-        ZIndex=27, Parent=serverCard,
-    }, 1, "Sub")
+    local metricLayout = Instance.new("UIGridLayout")
+    metricLayout.CellPadding = UDim2.fromOffset(8,8)
+    metricLayout.CellSize = UDim2.new(0.5,-4,0,62)
+    metricLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    metricLayout.Parent = metricGrid
+
+    local function metric(parent, title, value, order)
+        local tile = mk("Frame", {
+            Name=title:gsub("%s","").."Tile",
+            BackgroundColor3=Pal.Elevated, BackgroundTransparency=0.18,
+            BorderSizePixel=0, LayoutOrder=order or 1, Parent=parent,
+        })
+        round(tile, 8)
+        dashText(tile, title, 11, 12, 8, 1, 16, 2, "Sub")
+        local val = dashText(tile, value, 14, 12, 28, 1, 22, 3)
+        return {Frame=tile, Value=val}
+    end
+
+    local playersMetric = metric(metricGrid, "Players", tostring(#Players:GetPlayers()).." playing", 1)
+    local maxMetric = metric(metricGrid, "Maximum Players", tostring(Players.MaxPlayers).." players", 2)
+    local pingMetric = metric(metricGrid, "Latency", tostring(Metrics.ping).." ms", 3)
+    local regionMetric = metric(metricGrid, "Server Region", "Unavailable", 4)
+
+    local sessionTile = mk("Frame", {
+        Name="SessionTile", Position=UDim2.new(0,14,0,210),
+        Size=UDim2.new(1,-28,0,58), BackgroundColor3=Pal.Elevated,
+        BackgroundTransparency=0.18, BorderSizePixel=0, Parent=serverCard,
+    })
+    round(sessionTile, 8)
+    dashText(sessionTile, "In server for", 11, 12, 8, 1, 15, 2, "Sub")
+    local sessionValue = dashText(sessionTile, Stat.session(), 14, 12, 27, 1, 20, 3)
 
     local function refreshServer()
         if not serverCard.Parent then return end
-        playersTile:Set(tostring(#Players:GetPlayers()).." playing")
-        maxTile:Set(tostring(Players.MaxPlayers).." player limit")
-        pingTile:Set(tostring(Metrics.ping).." ms")
-        sessionLine.Text="In server for  "..Stat.session()
+        playersMetric.Value.Text = tostring(#Players:GetPlayers()) .. " playing"
+        maxMetric.Value.Text = tostring(Players.MaxPlayers) .. " players can join this server"
+        pingMetric.Value.Text = tostring(Metrics.ping) .. " ms"
+        sessionValue.Text = Stat.session()
     end
     keep(Players.PlayerAdded:Connect(refreshServer))
     keep(Players.PlayerRemoving:Connect(refreshServer))
@@ -2537,56 +2506,96 @@ local function populateAlwaysTab(tab)
         end
     end)
 
-    -- Executor is a status card, not a tab/section named "Wave".
-    local executorName, executorVersion = Detect.executor()
-    local detected = executorName ~= nil and executorName ~= ""
-    local supported = detected and Detect.supportsScript()
-    local executorCard = makeCard(right, 112, "Executor", nil, supported and Status.Success or Status.Error)
-    executorCard.LayoutOrder = 1
-    executorCard.BackgroundColor3 = Color3.fromRGB(54, 27, 30)
-    executorCard.BackgroundTransparency = 0.12
-    local execGradient = mk("UIGradient", {
-        Color=ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(95, 39, 43)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 18, 20)),
-        }),
-        Rotation=0, Parent=executorCard,
-    })
-    local execNameLabel = tx("TextLabel", {
-        Text=executorName or "Executor not detected",
-        TextSize=16, Position=UDim2.fromOffset(0,28),
-        Size=UDim2.new(1,0,0,23), TextTruncate=Enum.TextTruncate.AtEnd,
-        ZIndex=27, Parent=executorCard,
-    }, 3)
-    local execStatus = tx("TextLabel", {
-        Text=supported and "This executor supports CactusLib." or (detected and "This executor does not support all required features." or "Could not identify the executor or verify support."),
-        TextSize=11, Position=UDim2.fromOffset(0,54),
-        Size=UDim2.new(1,0,0,30), TextWrapped=true,
-        TextXAlignment=Enum.TextXAlignment.Left,
-        ZIndex=27, Parent=executorCard,
-    }, 1, supported and "Success" or "Sub")
-    if executorVersion then
-        execStatus.Text = (supported and "Supported" or "Not supported").."  ·  "..executorVersion
-    end
+    -- Executor card: the title is the detected executor's real name (e.g. Wave),
+    -- not a hard-coded "Wave" section.
+    local execName, execVersion = Detect.executor()
+    local supported = Detect.supportsScript()
+    local executorCard = dashCard(
+        sideStack, "ExecutorCard", 116,
+        supported and Color3.fromRGB(42,150,92) or Color3.fromRGB(170,58,58)
+    )
+    local executorTitle = tostring(execName or "Executor not detected")
+    dashText(executorCard, executorTitle, 19, 16, 15, 1, 25, 3)
+    dashText(
+        executorCard,
+        supported and "Your executor supports this script." or "This executor does not support this script.",
+        12, 16, 45, 1, 34, 2, "Sub"
+    )
+    local executorDetail = execVersion and ("Version  " .. tostring(execVersion)) or
+        (execName and "Executor detected" or "No executor was detected")
+    dashText(executorCard, executorDetail, 10, 16, 83, 1, 16, 1, "Sub")
 
-    -- Friends: use the paged Roblox friends API's IsOnline field and separately
-    -- count friends who are actually in this server.
-    local friendsCard = makeCard(right, 132, "Friends", "Find out what your friends are currently doing")
-    friendsCard.LayoutOrder = 2
-    local inServerTile = metric(friendsCard, 0, 58, 0.5, "In Server", "Loading...")
-    local offlineTile = metric(friendsCard, 0.5, 58, 0.5, "Offline", "Loading...")
+    -- Friends card: uses the cached Roblox friends pages and matches online
+    -- friends against the players in this exact server.
+    local friendsCard = dashCard(sideStack, "FriendsCard", 160)
+    dashText(friendsCard, "Friends", 16, 16, 12, 1, 22, 3)
+    dashText(friendsCard, "Find out what your friends are currently doing", 11, 16, 36, 1, 28, 1, "Sub")
+    local friendsGrid = mk("Frame", {
+        Name="FriendsMetrics", Position=UDim2.fromOffset(14,76),
+        Size=UDim2.new(1,-28,0,68), BackgroundTransparency=1,
+        Parent=friendsCard,
+    })
+    local friendLayout = Instance.new("UIGridLayout")
+    friendLayout.CellPadding = UDim2.fromOffset(8,0)
+    friendLayout.CellSize = UDim2.new(0.5,-4,1,0)
+    friendLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    friendLayout.Parent = friendsGrid
+    local inServerMetric = metric(friendsGrid, "In Server", "Loading...", 1)
+    local offlineMetric = metric(friendsGrid, "Offline", "Loading...", 2)
+    local friendStatus = dashText(friendsCard, "Updating friend status...", 10, 16, 145, 1, 12, 1, "Sub")
+
+    local function refreshFriends()
+        local ok, data = pcall(function() return Detect.friendStats() end)
+        if not ok or type(data) ~= "table" then
+            friendStatus.Text = "Friend status unavailable"
+            return
+        end
+        inServerMetric.Value.Text = tostring(#(data.inServer or {})) .. " friends"
+        offlineMetric.Value.Text = tostring(data.offline or 0) .. " friends"
+        friendStatus.Text = tostring(data.online or 0) .. " friends online"
+    end
+    keep(Players.PlayerAdded:Connect(function() task.spawn(refreshFriends) end))
+    keep(Players.PlayerRemoving:Connect(function() task.spawn(refreshFriends) end))
     task.spawn(function()
-        local stats
-        local ok = pcall(function() stats = Detect.friendStats() end)
-        if not friendsCard.Parent then return end
-        if ok and type(stats) == "table" then
-            inServerTile:Set(tostring(#(stats.inServer or {})).." friends")
-            offlineTile:Set(tostring(stats.offline or 0).." friends")
-        else
-            inServerTile:Set("Unavailable")
-            offlineTile:Set("Unavailable")
+        refreshFriends()
+        while friendsCard.Parent do
+            task.wait(30)
+            if not friendsCard.Parent then break end
+            friendsCache = nil
+            refreshFriends()
         end
     end)
+
+    -- Responsive card arrangement: two columns on desktop, one column on phones.
+    local function layoutDashboard()
+        if not row.Parent then return end
+        local width = row.AbsoluteSize.X
+        local narrow = width < 560
+        if narrow then
+            row.Size = UDim2.new(1,0,0,566)
+            serverCard.Position = UDim2.fromOffset(0,0)
+            serverCard.Size = UDim2.new(1,0,0,286)
+            sideStack.Position = UDim2.fromOffset(0,296)
+            sideStack.Size = UDim2.new(1,0,0,270)
+            executorCard.Size = UDim2.new(1,0,0,116)
+            friendsCard.Size = UDim2.new(1,0,0,144)
+            friendsGrid.Size = UDim2.new(1,-28,0,60)
+            friendStatus.Position = UDim2.fromOffset(16,137)
+        else
+            row.Size = UDim2.new(1,0,0,286)
+            serverCard.Position = UDim2.fromOffset(0,0)
+            serverCard.Size = UDim2.new(0.53,-6,1,0)
+            sideStack.Position = UDim2.new(0.53,6,0,0)
+            sideStack.Size = UDim2.new(0.47,-6,1,0)
+            executorCard.Size = UDim2.new(1,0,0,116)
+            friendsCard.Size = UDim2.new(1,0,0,160)
+            friendsGrid.Size = UDim2.new(1,-28,0,68)
+            friendStatus.Position = UDim2.fromOffset(16,145)
+        end
+    end
+    layoutDashboard()
+    keep(row:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutDashboard))
+    keep(dashboard:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutDashboard))
 end
 
 local function attachSettings(Window)
