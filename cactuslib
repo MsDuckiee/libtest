@@ -1171,12 +1171,16 @@ function Cactus:MakeWindow(cfg)
     Notes.suspended = cfg.IntroEnabled ~= false
     local title = tostring(cfg.Name or "CactusLib")
     local subtitle = cfg.Subtitle ~= nil and tostring(cfg.Subtitle) or ""
-    local mobile = Cactus.IsMobile
+    local mobile = UserInputService.TouchEnabled
+    Cactus.IsMobile = mobile
     local size = mobile and Sizes.mobile or Sizes.desktop
-    local baseW = tonumber(cfg.Width) or size.w
-    local baseH = tonumber(cfg.Height) or size.h
+    local viewNow = viewport()
+    local requestedW = tonumber(cfg.Width) or size.w
+    local requestedH = tonumber(cfg.Height) or size.h
+    local baseW = mobile and math.min(requestedW, math.max(260, viewNow.X - 16)) or requestedW
+    local baseH = mobile and math.min(requestedH, math.max(260, viewNow.Y - 24)) or requestedH
     local topH = size.topH
-    local sideW = size.sideW
+    local sideW = mobile and math.clamp(math.floor(baseW * 0.31), 104, 142) or size.sideW
 
     Cactus.Folder = tostring(cfg.ConfigFolder or Cactus.Folder)
     Cactus.SaveConfig = cfg.SaveConfig == true
@@ -1322,27 +1326,110 @@ function Cactus:MakeWindow(cfg)
     end))
     keep(UserInputService.InputEnded:Connect(function(input) if not resizing then return end if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end resizing = false end))
 
-    -- Launcher
-    local launcher = mk("TextButton", {Name="Launcher", AnchorPoint=Vector2.new(0.5,0), Position=UDim2.new(0.5,0,0,16), Size=UDim2.fromOffset(200,50), BackgroundColor3=Pal.Surface, BackgroundTransparency=0.04, Visible=false, ZIndex=250, Parent=Root})
-    round(launcher, 12)
+    -- Edge launcher: compact square at rest, smoothly expands sideways.
+    local launcherCollapsedW = 48
+    local launcherExpandedW = mobile and 174 or 190
+    local launcherH = 48
+    local launcher = mk("TextButton", {
+        Name="Launcher", AnchorPoint=Vector2.new(0, 0.5),
+        Position=UDim2.new(0, 10, 0.5, 0),
+        Size=UDim2.fromOffset(launcherCollapsedW, launcherH),
+        BackgroundColor3=Pal.Surface, BackgroundTransparency=0.04,
+        Text="", AutoButtonColor=false, ClipsDescendants=true,
+        Visible=false, Active=true, ZIndex=250, Parent=Root,
+    })
+    round(launcher, 15)
     local launcherStroke = outline(launcher, "Stroke", 1.2, 0.28)
-    local launcherTitle = tx("TextLabel", {Text=title, TextSize=14, TextXAlignment=Enum.TextXAlignment.Center, Size=UDim2.fromScale(1,1), ZIndex=251, Parent=launcher}, 3)
     local launcherScale = mk("UIScale", {Scale=0, Parent=launcher})
-    Window.Launcher = launcher
 
-    local function showLauncher(on)
-        if on then
-            launcher.Position = UDim2.new(0.5,0,0,16) launcher.BackgroundTransparency = 0 launcherStroke.Transparency = 0.55
-            launcherTitle.TextTransparency = 0 launcher.Visible = true launcherScale.Scale = 0.2
-            play(launcherScale, 0.5, {Scale = 1}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
-        else
-            local tw = play(launcherScale, 0.25, {Scale = 0}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-            after(tw, function() launcher.Visible = false end)
+    local launcherIconWrap = mk("Frame", {
+        Name="LauncherIcon", Position=UDim2.fromOffset(0, 0),
+        Size=UDim2.fromOffset(launcherH, launcherH),
+        BackgroundTransparency=1, ZIndex=252, Parent=launcher,
+    })
+    local launcherIcon = makeIcon(launcherIconWrap, "sprout", 21, "Accent", {
+        AnchorPoint=Vector2.new(0.5, 0.5), Position=UDim2.fromScale(0.5, 0.5), ZIndex=253,
+    })
+    launcherIcon.Image.ZIndex = 253
+    launcherIcon.Glyph.ZIndex = 253
+
+    local launcherTitle = tx("TextLabel", {
+        Name="LauncherTitle", Text=title, TextSize=13,
+        TextXAlignment=Enum.TextXAlignment.Left, TextTruncate=Enum.TextTruncate.AtEnd,
+        Position=UDim2.fromOffset(launcherCollapsedW + 2, 0),
+        Size=UDim2.new(1, -(launcherCollapsedW + 12), 1, 0),
+        BackgroundTransparency=1, TextTransparency=1, ZIndex=252, Parent=launcher,
+    }, 3)
+    launcherTitle.TextColor3 = Pal.Text
+
+    Window.Launcher = launcher
+    local launcherExpanded = false
+    local launcherDragging = false
+
+    local function setLauncherExpanded(on, instant)
+        launcherExpanded = on == true
+        local width = launcherExpanded and launcherExpandedW or launcherCollapsedW
+        local duration = instant and 0 or 0.28
+        play(launcher, duration, {Size = UDim2.fromOffset(width, launcherH)}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        play(launcherTitle, instant and 0 or 0.18, {
+            TextTransparency = launcherExpanded and 0 or 1,
+        }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        play(launcherStroke, instant and 0 or 0.2, {
+            Transparency = launcherExpanded and 0.16 or 0.32,
+        })
+        if instant then
+            launcher.Size = UDim2.fromOffset(width, launcherH)
+            launcherTitle.TextTransparency = launcherExpanded and 0 or 1
+            launcherStroke.Transparency = launcherExpanded and 0.16 or 0.32
         end
     end
 
+    local function showLauncher(on)
+        if on then
+            launcher.Visible = true
+            setLauncherExpanded(false, true)
+            launcherScale.Scale = 0.2
+            play(launcherScale, 0.42, {Scale = 1}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+            play(launcher, 0.28, {BackgroundTransparency = 0.04})
+        else
+            local tw = play(launcherScale, 0.22, {Scale = 0}, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+            after(tw, function()
+                if launcherScale.Scale <= 0.05 then launcher.Visible = false end
+            end)
+        end
+    end
+
+    if not mobile then
+        launcher.MouseEnter:Connect(function()
+            if not launcherDragging then setLauncherExpanded(true) end
+        end)
+        launcher.MouseLeave:Connect(function()
+            if not launcherDragging then setLauncherExpanded(false) end
+        end)
+    end
+
     local show, hide
-    launcher.InputEnded:Connect(function(input) if isPointer(input) then show(true) end end)
+    makeDraggable({launcher}, launcher, {
+        smoothing = 34,
+        maxVelocity = 1500,
+        clamp = function(topLeft)
+            local v = viewport()
+            local s = launcher.AbsoluteSize
+            return Vector2.new(
+                math.clamp(topLeft.X, 4, math.max(4, v.X - s.X - 4)),
+                math.clamp(topLeft.Y, 4 + s.Y / 2, math.max(4 + s.Y / 2, v.Y - s.Y / 2 - 4))
+            )
+        end,
+        onBegin = function() launcherDragging = true end,
+        onEnd = function() launcherDragging = false end,
+        onClick = function()
+            if mobile and not launcherExpanded then
+                setLauncherExpanded(true)
+            else
+                show(true)
+            end
+        end,
+    })
 
     local closeToken = 0
     local placed = false
@@ -1355,6 +1442,18 @@ function Cactus:MakeWindow(cfg)
     local function applyScale(animated)
         activeScale = fitScale() currentScale = activeScale
         if animated then play(uiScale, 0.3, {Scale = activeScale}) else uiScale.Scale = activeScale end
+    end
+    keep(Root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        task.defer(function()
+            if shell.Parent then applyScale(true) end
+        end)
+    end))
+    if workspace.CurrentCamera then
+        keep(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+            task.defer(function()
+                if shell.Parent then applyScale(true) end
+            end)
+        end))
     end
 
     show = function(fromMorph)
@@ -1498,7 +1597,7 @@ function TabImpl.make(Window, tcfg)
     local index = #Window.Tabs + 1
     Tab.Index = index
 
-    local btn = mk("TextButton", {Name="Tab_"..name, Size=UDim2.new(1,0,0,36), BackgroundTransparency=1, LayoutOrder=index, ZIndex=17, Parent=P.tabScroll})
+    local btn = mk("TextButton", {Name="Tab_"..name, Size=UDim2.new(1,0,0,mobile and 42 or 36), BackgroundTransparency=1, LayoutOrder=index, ZIndex=17, Parent=P.tabScroll})
     round(btn, 6) Tab.Button = btn
     local ico = makeIcon(btn, tcfg.Icon or "chevron-right", 16, "Sub", {AnchorPoint=Vector2.new(0,0.5), Position=UDim2.new(0,10,0.5,0), ZIndex=18}) ico.Image.ZIndex = 18 ico.Glyph.ZIndex = 18 Tab.IconObj = ico
     local tabLabel = tx("TextLabel", {Text=name, TextSize=13, Position=UDim2.new(0,34,0,0), Size=UDim2.new(1,0,1,0), TextXAlignment=Enum.TextXAlignment.Left, ZIndex=18, Parent=btn}, 2) Tab.Label = tabLabel
