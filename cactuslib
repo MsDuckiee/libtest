@@ -1661,46 +1661,82 @@ function Cactus:MakeWindow(cfg)
     -- The header is display-only; dragging is handled by the external bar.
     grabStrip.Active = false
 
-    -- External drag bar sits just above the window, outside the GUI shell.
+    -- A separate, touch-friendly drag bar. Its entire hitbox is outside the shell.
+    local dragBarWidth = mobile and 128 or 112
+    local dragBarHeight = mobile and 48 or 28
+    local dragBarGap = mobile and 8 or 6
+    local dragBarHalfWidth = dragBarWidth * 0.5
+    local dragBarHalfHeight = dragBarHeight * 0.5
+
     local recoveryHandle = mk("TextButton", {
-        Name="ExternalWindowDragHandle", AnchorPoint=Vector2.new(0.5,0.5),
-        Size=UDim2.fromOffset(112,18), BackgroundTransparency=1,
-        Text="", AutoButtonColor=false, Active=true, Visible=false,
-        ZIndex=300, Parent=Root,
+        Name = "ExternalWindowDragHandle",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Size = UDim2.fromOffset(dragBarWidth, dragBarHeight),
+        BackgroundTransparency = 1,
+        Text = "",
+        AutoButtonColor = false,
+        Active = true,
+        Selectable = false,
+        Visible = false,
+        ZIndex = 300,
+        Parent = Root,
     })
+
     local recoveryPill = mk("Frame", {
-        Name="Pill", AnchorPoint=Vector2.new(0.5,0.5),
-        Position=UDim2.fromScale(0.5,0.5), Size=UDim2.fromOffset(76,5),
-        BackgroundColor3=Pal.Sub, BackgroundTransparency=0.12,
-        BorderSizePixel=0, ZIndex=301, Parent=recoveryHandle,
+        Name = "Pill",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(mobile and 88 or 76, mobile and 7 or 5),
+        BackgroundColor3 = Pal.Sub,
+        BackgroundTransparency = 0.08,
+        BorderSizePixel = 0,
+        ZIndex = 301,
+        Parent = recoveryHandle,
     })
     round(recoveryPill, 4)
-    makeDraggable({recoveryHandle}, shell, {
-        smoothing=mobile and 34 or 28, maxVelocity=0,
-        canDrag=function() return not isFullscreen and not Window.Hidden and not Window.Minimized end,
-        clamp=function(topLeft)
-            if mobile then return topLeft end
-            local v, sz = viewport(), shell.AbsoluteSize
-            local margin=4
+
+    makeDraggable({ recoveryHandle }, shell, {
+        smoothing = mobile and 34 or 28,
+        maxVelocity = 0,
+        canDrag = function()
+            return not isFullscreen and not Window.Hidden and not Window.Minimized
+        end,
+        clamp = function(topLeft)
+            local v = viewport()
+            local sz = shell.AbsoluteSize
+            local margin = 6
+            -- Reserve enough room above the window for the external handle.
+            local minY = dragBarHeight + dragBarGap + margin
             return Vector2.new(
-                math.clamp(topLeft.X, margin, math.max(margin, v.X-sz.X-margin)),
-                math.clamp(topLeft.Y, margin, math.max(margin, v.Y-sz.Y-margin))
+                math.clamp(topLeft.X, margin, math.max(margin, v.X - sz.X - margin)),
+                math.clamp(topLeft.Y, minY, math.max(minY, v.Y - sz.Y - margin))
             )
         end,
     })
+
     keep(RunService.RenderStepped:Connect(function()
         if not recoveryHandle.Parent then return end
+
         if Window.Hidden or Window.Minimized or isFullscreen or not shell.Visible then
-            recoveryHandle.Visible=false
+            recoveryHandle.Visible = false
             return
         end
-        local v=viewport()
-        local pos, sz=shell.AbsolutePosition, shell.AbsoluteSize
-        local centerX=math.clamp(pos.X+sz.X*0.5, 44, math.max(44,v.X-44))
-        -- Keep the drag bar outside the top edge of the window.
-        local y=math.max(10, pos.Y-12)
-        recoveryHandle.Position=UDim2.fromOffset(centerX,y)
-        recoveryHandle.Visible=true
+
+        local v = viewport()
+        local pos = shell.AbsolutePosition
+        local sz = shell.AbsoluteSize
+
+        -- Center the handle over the window, but keep its full hitbox on-screen.
+        local centerX = math.clamp(
+            pos.X + sz.X * 0.5,
+            dragBarHalfWidth + 4,
+            math.max(dragBarHalfWidth + 4, v.X - dragBarHalfWidth - 4)
+        )
+        -- The handle's bottom edge stays above the shell's top edge.
+        local centerY = pos.Y - dragBarHalfHeight - dragBarGap
+
+        recoveryHandle.Position = UDim2.fromOffset(centerX, centerY)
+        recoveryHandle.Visible = true
     end))
 
     Window._parts = {
