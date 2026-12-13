@@ -1280,7 +1280,7 @@ function Cactus:MakeWindow(cfg)
     local header = mk("Frame", {Name="Header", Size=UDim2.new(1,0,0,topH), BackgroundTransparency=1, ZIndex=22, Parent=winClip})
     local grabStrip = mk("TextButton", {
         Name="GrabStrip", Position=UDim2.fromOffset(0,0),
-        Size=UDim2.new(1,-82,1,0), BackgroundTransparency=1,
+        Size=UDim2.new(1,-112,1,0), BackgroundTransparency=1,
         Text="", AutoButtonColor=false, Active=true, ZIndex=24, Parent=header,
     })
     
@@ -1290,7 +1290,7 @@ function Cactus:MakeWindow(cfg)
     -- Compact control bubble: minimize on the left, close on the right.
     local controlBubble = mk("Frame", {
         Name="WindowControls", AnchorPoint=Vector2.new(1,0.5),
-        Position=UDim2.new(1,-12,0.5,0), Size=UDim2.fromOffset(62,26),
+        Position=UDim2.new(1,-12,0.5,0), Size=UDim2.fromOffset(92,26),
         BackgroundTransparency=0.18, ZIndex=30, Parent=header,
     })
     bind(controlBubble, "BackgroundColor3", "Elevated")
@@ -1315,16 +1315,16 @@ function Cactus:MakeWindow(cfg)
     })
     bind(controlDivider, "BackgroundColor3", "Stroke")
 
-    local closeBtn = mk("TextButton", {
-        Name="Close", Position=UDim2.new(0.5,1,0,1),
+    local fullscreenBtn = mk("TextButton", {
+        Name="Fullscreen", Position=UDim2.new(0.5,1,0,1),
         Size=UDim2.fromOffset(29,24), BackgroundTransparency=1,
         ZIndex=31, Parent=controlBubble,
     })
-    local closeIco = makeIcon(closeBtn, "x", 14, "Sub", {
+    local fullscreenIco = makeIcon(fullscreenBtn, "maximize", 14, "Sub", {
         AnchorPoint=Vector2.new(0.5,0.5), Position=UDim2.fromScale(0.5,0.5), ZIndex=32,
     })
-    closeIco.Image.ZIndex = 32
-    closeIco.Glyph.ZIndex = 32
+    fullscreenIco.Image.ZIndex = 32
+    fullscreenIco.Glyph.ZIndex = 32
 
     minBtn.MouseEnter:Connect(function()
         play(minBtn, 0.14, {BackgroundTransparency=0.55, BackgroundColor3=Pal.Surface})
@@ -1334,13 +1334,13 @@ function Cactus:MakeWindow(cfg)
         play(minBtn, 0.18, {BackgroundTransparency=1})
         minIco.Color(Pal.Sub, true)
     end)
-    closeBtn.MouseEnter:Connect(function()
-        play(closeBtn, 0.14, {BackgroundTransparency=0.25, BackgroundColor3=Status.Error})
-        closeIco.Color(Color3.new(1,1,1), true)
+    fullscreenBtn.MouseEnter:Connect(function()
+        play(fullscreenBtn, 0.14, {BackgroundTransparency=0.35, BackgroundColor3=Pal.Surface})
+        fullscreenIco.Color(Pal.Text, true)
     end)
-    closeBtn.MouseLeave:Connect(function()
-        play(closeBtn, 0.18, {BackgroundTransparency=1})
-        closeIco.Color(Pal.Sub, true)
+    fullscreenBtn.MouseLeave:Connect(function()
+        play(fullscreenBtn, 0.18, {BackgroundTransparency=1})
+        fullscreenIco.Color(Pal.Sub, true)
     end)
 
     -- Sidebar
@@ -1630,7 +1630,24 @@ function Cactus:MakeWindow(cfg)
     Window.Hide = function() hide(true) end
     function Window:Toggle() if Window.Morphing then return end if Window.Hidden then show(true) else hide(true) end end
 
-    closeBtn.Activated:Connect(function() hide(true) end)
+    local savedWindowSize = shell.Size
+    local isFullscreen = false
+    fullscreenBtn.Activated:Connect(function()
+        local sc = math.max(uiScale.Scale, 0.1)
+        if not isFullscreen then
+            savedWindowSize = shell.Size
+            local v = viewport()
+            shell.Size = UDim2.fromOffset(math.max(180, (v.X - 24) / sc), math.max(topH + 100, (v.Y - 24) / sc))
+            winCard.Size = UDim2.fromScale(1,1)
+            isFullscreen = true
+            fullscreenIco.Set("minimize")
+        else
+            shell.Size = savedWindowSize
+            winCard.Size = UDim2.fromScale(1,1)
+            isFullscreen = false
+            fullscreenIco.Set("maximize")
+        end
+    end)
     minBtn.Activated:Connect(function() hide(true) end) 
 
     keep(UserInputService.InputBegan:Connect(function(input, gpe)
@@ -1664,14 +1681,14 @@ function Cactus:MakeWindow(cfg)
         shell=shell, winCard=winCard, winClip=winClip, header=header, sidebar=sidebar, sideBg=sideBg,
         contentWrap=contentWrap, content=content, tabScroll=tabScroll, uiScale=uiScale, applyScale=applyScale, topH=topH, mobile=mobile,
         searchIndex=searchIndex, baseW=baseW, baseH=baseH, launcher=launcher, searchBox=searchBox, sText=sText,
-        resizeGrip=resizeGrip, playerPill=playerPill,
+        resizeGrip=resizeGrip, playerPill=playerPill, fullscreenBtn=fullscreenBtn,
     }
 
     if not Cactus.ShowLauncher then launcher.Visible = false end
     if not Cactus.ShowResize then resizeGrip.Visible = false end
     if not Cactus.ShowMinimize then minBtn.Visible = false end
-    if not Cactus.ShowClose then closeBtn.Visible = false end
-    controlBubble.Visible = Cactus.ShowMinimize or Cactus.ShowClose
+    -- Fullscreen control replaces the former X close control.
+    controlBubble.Visible = true
     if not Cactus.ShowSearch then searchBox.Visible = false end
 
     if Hooks.attach then Hooks.attach(Window)
@@ -2293,21 +2310,91 @@ function Cactus:_showKeyGate(onSuccess)
 end
 
 local function populateAlwaysTab(tab)
-    local Window = tab.Window or Cactus.Windows[1] if not Window then return end
-    local profile = tab:AddSection({Name="Profile", Collapsible=false})
-    local avatarRow = profile:AddAvatar({Name = LocalPlayer.DisplayName, Subtitle = "@"..LocalPlayer.Name.."  ·  v"..Cactus.Version, Image = (function() local ok, img = pcall(function() return Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150) end) return ok and img or nil end)()})
-    task.spawn(function() while avatarRow.Card.Parent do avatarRow:SetSubtitle("@"..LocalPlayer.Name.."  ·  "..Stat.session()) task.wait(1) end end)
+    local Window = tab.Window or Cactus.Windows[1]
+    if not Window then return end
+
+    local welcome = tab:AddSection({Name="Welcome", Collapsible=false})
+    local gameTitle = "Loading game..."
+    local avatarImage
+    pcall(function()
+        avatarImage = Players:GetUserThumbnailAsync(LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+    end)
+    local profile = welcome:AddAvatar({
+        Name = "Hello, " .. tostring(LocalPlayer.DisplayName),
+        Subtitle = "@" .. tostring(LocalPlayer.Name) .. "  ·  " .. gameTitle,
+        Image = avatarImage,
+    })
+    Stat.gameName(function(name)
+        gameTitle = tostring(name)
+        if profile and profile.SetSubtitle then
+            profile:SetSubtitle("@" .. tostring(LocalPlayer.Name) .. "  ·  " .. gameTitle)
+        end
+    end)
+
     local server = tab:AddSection({Name="Server", Collapsible=false})
-    local playerPill = server:AddStatPill({Name="Players", Value="-"}) local maxPill = server:AddStatPill({Name="Max Players", Value="-"})
-    local latencyPill = server:AddStatPill({Name="Latency", Value="-"}) local sessionPill = server:AddStatPill({Name="Session", Value="-"})
-    local function refreshServer() playerPill:Set(#Players:GetPlayers()) maxPill:Set(Players.MaxPlayers) sessionPill:Set(Stat.session()) end
-    keep(Players.PlayerAdded:Connect(refreshServer)) keep(Players.PlayerRemoving:Connect(refreshServer))
-    task.spawn(function() while server.Holder.Parent do refreshServer() latencyPill:Set(Metrics.ping.." ms") latencyPill:SetTone(Metrics.ping <= 90 and Status.Success or Metrics.ping <= 170 and Status.Warning or Status.Error) task.wait(1) end end)
-    local wave = tab:AddSection({Name="Environment", Collapsible=false})
-    local execName, execVer = Detect.executor() local supported = Detect.supportsScript()
-    wave:AddStatPill({Name = "Status", Value = supported and "Supported" or "Limited", Tone = supported and Status.Success or Status.Warning})
-    wave:AddKeyValue({Name="Executor", Value = execName or "Unknown"})
-    if execVer then wave:AddKeyValue({Name="Version", Value=execVer}) end
+    local playersPill = server:AddStatPill({Name="Players", Value="-"})
+    local maxPill = server:AddStatPill({Name="Maximum Players", Value=tostring(Players.MaxPlayers)})
+    local latencyPill = server:AddStatPill({Name="Latency", Value="-"})
+    local serverPill = server:AddStatPill({Name="Server ID", Value=(game.JobId ~= "" and game.JobId:sub(1,8) or "Studio")})
+    local sessionPill = server:AddStatPill({Name="In server for", Value=Stat.session()})
+
+    local function refreshServer()
+        if not server.Holder or not server.Holder.Parent then return end
+        playersPill:Set(tostring(#Players:GetPlayers()) .. " playing")
+        maxPill:Set(tostring(Players.MaxPlayers) .. " player limit")
+        sessionPill:Set(Stat.session())
+        latencyPill:Set(tostring(Metrics.ping) .. " ms")
+        latencyPill:SetTone(Metrics.ping <= 90 and Status.Success or Metrics.ping <= 170 and Status.Warning or Status.Error)
+    end
+    refreshServer()
+    keep(Players.PlayerAdded:Connect(refreshServer))
+    keep(Players.PlayerRemoving:Connect(refreshServer))
+    task.spawn(function()
+        while server.Holder and server.Holder.Parent do
+            refreshServer()
+            task.wait(1)
+        end
+    end)
+
+    local wave = tab:AddSection({Name="Wave", Collapsible=false})
+    local execName, execVer = Detect.executor()
+    local supported = Detect.supportsScript()
+    wave:AddParagraph({
+        Title = supported and "Executor supported" or "Limited executor support",
+        Content = supported and "Your executor seems to support this script." or "Some features may not be available in this executor."
+    })
+    wave:AddStatPill({Name="Executor", Value=execName or "Unknown"})
+    if execVer then wave:AddStatPill({Name="Version", Value=execVer}) end
+
+    local friends = tab:AddSection({Name="Friends", Collapsible=false})
+    local onlinePill = friends:AddStatPill({Name="Online", Value="Checking..."})
+    local offlinePill = friends:AddStatPill({Name="Offline", Value="Checking..."})
+    task.spawn(function()
+        local onlineCount, inServerCount, totalCount = 0, 0, 0
+        local okOnline, onlineList = pcall(function() return LocalPlayer:GetFriendsOnline(200) end)
+        if okOnline and type(onlineList) == "table" then onlineCount = #onlineList end
+        for _, otherPlayer in ipairs(Players:GetPlayers()) do
+            if otherPlayer ~= LocalPlayer then
+                local isFriend, result = pcall(function() return LocalPlayer:IsFriendsWith(otherPlayer.UserId) end)
+                if isFriend and result then inServerCount = inServerCount + 1 end
+            end
+        end
+        local okPages, pages = pcall(function() return Players:GetFriendsAsync(LocalPlayer.UserId) end)
+        if okPages and pages then
+            local continuePages = true
+            while continuePages do
+                local pageOk, page = pcall(function() return pages:GetCurrentPage() end)
+                if not pageOk or type(page) ~= "table" then break end
+                totalCount = totalCount + #page
+                if pages.IsFinished then break end
+                continuePages = pcall(function() pages:AdvanceToNextPageAsync() end)
+            end
+        end
+        if onlinePill and offlinePill then
+            onlinePill:Set(tostring(inServerCount) .. " friends")
+            offlinePill:Set(totalCount > 0 and (tostring(math.max(0, totalCount - onlineCount)) .. " friends") or "Unavailable")
+        end
+    end)
 end
 
 local function attachSettings(Window)
@@ -2324,6 +2411,21 @@ local function attachSettings(Window)
         local function refreshProfiles() profiles:Refresh(Cactus:ListProfiles()) end
         cfgSec:AddButton({Name="Save profile", Icon="save", Primary=true, Callback=function() local n = nameBox:Get() if n == "" then n = profiles:Get() or "" end if n == "" then error("type a profile name first") end if not Cactus:SaveProfile(n) then error("could not write the file") end refreshProfiles() Cactus:MakeNotification({Name="Saved", Content=n, Type="Success"}) end})
         cfgSec:AddButton({Name="Load profile", Icon="download", Callback=function() local n = profiles:Get() if not n then error("choose a profile first") end if not Cactus:LoadProfile(n) then error("that profile could not be read") end refreshTheme(false) Cactus:MakeNotification({Name="Loaded", Content=n, Type="Success"}) end})
+        local danger = tab:AddSection({Name="Danger Zone", Collapsible=false})
+        danger:AddButton({
+            Name="Unload Ui", Icon="power",
+            Callback=function()
+                Cactus:Dialog({
+                    Title="Unload CactusLib?",
+                    Content="Are you sure you want to unload the UI? This closes the interface and disconnects its active connections.",
+                    Buttons={
+                        {Name="Cancel"},
+                        {Name="Yes, unload", Primary=true, Danger=true, Callback=function() Cactus:Destroy() end},
+                    },
+                    Dismissable=true,
+                })
+            end
+        })
         return tab
     end
 end
@@ -2423,6 +2525,13 @@ function Cactus:Init()
                     window.Selected = nil
                     window:SelectTab(alwaysTab, true)
                 end
+            end
+            local hasSettings = false
+            for _, t in ipairs(window.Tabs) do
+                if t.Name == "Settings" then hasSettings = true break end
+            end
+            if not hasSettings and window.AddSettingsTab then
+                window:AddSettingsTab()
             end
         end
         if Cactus.SaveConfig then local auto = Cactus:GetAutoload() Cactus:LoadProfile(auto or "default") end
